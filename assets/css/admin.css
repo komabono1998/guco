@@ -554,3 +554,40 @@ body.admin .rp-vt button.on { background: #fff; color: var(--green); box-shadow:
 .pend { margin-bottom: 18px; border-top: 4px solid #f2b807; }
 .pend-scroll { max-height: 420px; overflow: auto; }
 .pend .btn { white-space: nowrap; }
+
+/* ---------- Member review ---------- */
+.mr-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 22px; align-items: center; margin-bottom: 14px; border-top: 4px solid #f2b807; }
+.mr-photo { display: block; width: 128px; height: 150px; border-radius: 16px; overflow: hidden; background: #eef3ef; flex: none; }
+body.admin .mr-img { width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: top center; display: flex; align-items: center; justify-content: center; margin: 0; border-radius: 0; }
+body.admin .mr-img.initials { background: var(--green); color: #fff; font-size: 2.4rem; font-weight: 800; }
+.mr-who { min-width: 0; }
+.mr-who h2 { margin: 0 0 4px; font-size: 1.45rem; overflow-wrap: anywhere; }
+.mr-who p { margin: 0 0 10px; overflow-wrap: anywhere; }
+.mr-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.mr-keys { display: grid; grid-template-columns: repeat(2, minmax(130px, auto)); gap: 8px; margin: 0; }
+.mr-keys div { background: #f4f7f5; border-radius: 12px; padding: 8px 14px; }
+.mr-keys dt, .mr-dl dt { font-size: .74rem; font-weight: 600; color: var(--adm-muted); text-transform: uppercase; letter-spacing: .03em; }
+.mr-keys dd { margin: 0; font-weight: 800; }
+.mr-wide { grid-column: 1 / -1; margin: 0; }
+.mr-checks { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.mr-checks li { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 99px; font-weight: 600; font-size: .88rem; }
+.mr-checks li.ok { background: #e6f4ea; color: #14532d; }
+.mr-checks li.todo { background: #fff3d1; color: #7a5600; }
+.mr-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.mr-main, .mr-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.mr-main .card, .mr-side .card { margin: 0; }
+.mr-main h3 { margin: 0 0 12px; font-size: 1.02rem; border-bottom: 1px solid var(--adm-line); padding-bottom: 8px; }
+.mr-dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; margin: 0; }
+.mr-dl div:has(dd br), .mr-dl div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.mr-dl dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.mr-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+body.admin .mr-approve { width: 100%; font-size: 1rem; padding: 13px; }
+.mr-danger { display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px dashed #e3b4b4; padding-top: 14px; }
+.mr-pay { border: 1px solid var(--adm-line); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+.mr-pay-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.mr-pay-top > :last-child { margin-left: auto; }
+.mr-pay p { margin: 6px 0 0; }
+.mr-pay-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.mr-pay-form .row-actions { grid-column: 1 / -1; }
+@media (max-width: 1100px) { .mr-grid { grid-template-columns: minmax(0, 1fr); } .mr-side { order: -1; } .mr-head { grid-template-columns: auto minmax(0, 1fr); } .mr-keys { grid-column: 1 / -1; } }
+@media (max-width: 640px) { .mr-head { grid-template-columns: minmax(0, 1fr); justify-items: start; } .mr-dl, .mr-two, .mr-pay-form { grid-template-columns: minmax(0, 1fr); } .mr-keys { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); } }

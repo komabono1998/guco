@@ -95,71 +95,169 @@ if (isset($_GET['id'])) {
     $card = card_state($m);
     $payBadge = ['pending' => 'warn', 'verified' => '', 'rejected' => 'bad'];
     admin_header('Review member');
+    // Label and value rows for the detail cards; empty values are left out.
+    $rows = function (array $items): void {
+        echo '<dl class="mr-dl">';
+        foreach ($items as $label => $value) {
+            if (trim((string) $value) !== '') {
+                echo '<div><dt>' . e($label) . '</dt><dd>' . nl2br(e(trim((string) $value))) . '</dd></div>';
+            }
+        }
+        echo '</dl>';
+    };
+    $statusBadge = $m['status'] === 'approved' ? '' : ($m['status'] === 'pending' ? 'warn' : 'bad');
+    $verified = (bool) array_filter($pays, fn($x) => $x['status'] === 'verified');
+    $waiting = (bool) array_filter($pays, fn($x) => $x['status'] === 'pending');
+    // New registrants also get a GUCO number, so "existing member" depends on where the register entry came from.
+    $existing = !empty($m['legacy_guco_no']) && !q("SELECT 1 FROM legacy_members WHERE claimed_user_id = ? AND source LIKE 'Website registration%'", [$m['id']])->fetch();
+    $duplicate = str_contains((string) ($m['admin_notes'] ?? ''), 'POSSIBLE DUPLICATE');
+    $address = implode(', ', array_unique(array_filter(array_map(fn($v) => trim((string) $v, " ,"), [$m['address'], $m['location'], $m['country']]))));
+    $checks = [
+        [!empty($m['photo']), 'Photo uploaded', 'No photo uploaded'],
+        [$verified, 'Payment verified', $waiting ? 'Payment waiting for verification' : 'No payment received yet'],
+        [!$duplicate, 'No duplicate flagged', 'Possible duplicate: see the internal notes'],
+    ];
     ?>
 <p><a href="<?= url('admin/members.php') ?>">&larr; All members</a></p>
-<div class="grid two">
-  <div class="card">
-    <div style="display:flex;gap:14px;align-items:center"><?= member_avatar($m, 'avatar') ?>
-      <div><h2 style="margin:0"><?= e($m['full_name']) ?></h2>
-        <span class="badge <?= $m['status'] === 'approved' ? '' : ($m['status'] === 'pending' ? 'warn' : 'bad') ?>"><?= e($m['status']) ?></span>
-        <span class="badge"><?= ($m['member_type'] ?? 'alumni') === 'staff' ? 'Staff' : 'Alumni' ?></span>
-        <?= !empty($m['pay_later']) && !$pays ? '<span class="badge warn">will pay later</span>' : '' ?>
-        <?= str_contains((string) ($m['admin_notes'] ?? ''), 'POSSIBLE DUPLICATE') ? '<span class="badge bad">Possible duplicate: see the internal notes</span>' : '' ?>
-        <?= !empty($m['legacy_guco_no']) ? '<span class="badge">' . e($m['legacy_guco_no']) . '</span>' : '' ?>
-        <?php if ($m['member_no']): ?> <span class="meta">Member no. <?= e(member_no_label($m['member_no'])) ?></span><?php endif; ?></div></div>
-    <?php if (!empty($m['legacy_guco_no'])): ?><p><span class="badge">Existing GUCO member</span> GUCO No. <strong class="mono"><?= e($m['legacy_guco_no']) ?></strong> <span class="meta">(from the register of existing members)</span></p><?php endif; ?>
-    <?php if ($m['membership_id']): ?><p>Membership ID: <strong class="mono"><?= e($m['membership_id']) ?></strong><br>Card: <span class="badge <?= $card['state'] === 'valid' ? '' : 'bad' ?>"><?= e($card['label']) ?></span>
-      <?= $m['card_status'] === 'revoked' ? '<br><span class="meta">Revoked ' . e(fmt_date($m['card_revoked_at'])) . ': ' . e($m['card_revoke_reason']) . '</span>' : '' ?></p><?php endif; ?>
-    <h3>Personal</h3>
-    <p><?= e($m['email']) ?> &middot; <?= e($m['phone']) ?><br>
-      <?= e(GENDER_LABELS[$m['gender']] ?? '') ?><?= $m['date_of_birth'] ? ' &middot; born ' . e(fmt_date($m['date_of_birth'])) : '' ?> &middot; <?= e($m['nationality']) ?><br>
-      <?= e(trim($m['address'] . ', ' . $m['location'] . ', ' . $m['country'], ', ')) ?></p>
+
+<section class="card mr-head">
+  <?php if (!empty($m['photo']) && !empty($m['user_id'])): ?>
+    <a class="mr-photo" href="<?= e(member_file_url('photo', (int) $m['user_id'])) ?>" target="_blank" rel="noopener" title="Open the full photo"><?= member_avatar($m, 'mr-img') ?></a>
+  <?php else: ?>
+    <span class="mr-photo"><?= member_avatar($m, 'mr-img') ?></span>
+  <?php endif; ?>
+  <div class="mr-who">
+    <h2><?= e($m['full_name']) ?></h2>
+    <p><a href="mailto:<?= e($m['email']) ?>"><?= e($m['email']) ?></a><?php if ($m['phone']): ?> &middot; <a href="tel:<?= e(preg_replace('/[^\d+]/', '', $m['phone'])) ?>"><?= e($m['phone']) ?></a><?php endif; ?></p>
+    <div class="mr-badges">
+      <span class="badge <?= $statusBadge ?>"><?= e(ucfirst($m['status'])) ?></span>
+      <span class="badge"><?= ($m['member_type'] ?? 'alumni') === 'staff' ? 'Staff' : 'Alumni' ?></span>
+      <?php if ($existing): ?><span class="badge">Existing GUCO member</span><?php endif; ?>
+      <?php if (!empty($m['pay_later']) && !$pays): ?><span class="badge warn">Will pay later</span><?php endif; ?>
+      <?php if ($duplicate): ?><span class="badge bad">Possible duplicate</span><?php endif; ?>
+    </div>
+  </div>
+  <dl class="mr-keys">
+    <div><dt>GUCO no.</dt><dd><?= e($m['legacy_guco_no'] ?: '-') ?></dd></div>
+    <div><dt>Member no.</dt><dd><?= e($m['member_no'] ? member_no_label($m['member_no']) : '-') ?></dd></div>
+    <div><dt>Membership ID</dt><dd><?= e($m['membership_id'] ?: 'Not issued') ?></dd></div>
+    <div><dt>Applied</dt><dd><?= e(fmt_date($m['created_at'], 'j M Y')) ?></dd></div>
+    <?php if ($m['membership_id']): ?><div><dt>Card</dt><dd><span class="badge <?= $card['state'] === 'valid' ? '' : 'bad' ?>"><?= e($card['label']) ?></span></dd></div><?php endif; ?>
+  </dl>
+  <?php if ($m['card_status'] === 'revoked'): ?><p class="meta mr-wide">Revoked <?= e(fmt_date($m['card_revoked_at'])) ?>: <?= e($m['card_revoke_reason']) ?></p><?php endif; ?>
+</section>
+
+<ul class="mr-checks">
+  <?php foreach ($checks as [$ok, $yes, $no]): ?><li class="<?= $ok ? 'ok' : 'todo' ?>"><?= icon($ok ? 'check-circle' : 'alert', 18) ?> <?= e($ok ? $yes : $no) ?></li><?php endforeach; ?>
+</ul>
+
+<div class="mr-grid">
+  <div class="mr-main">
+    <section class="card">
+      <h3>Personal</h3>
+      <?php $rows([
+          'Gender' => GENDER_LABELS[$m['gender']] ?? '',
+          'Date of birth' => $m['date_of_birth'] ? fmt_date($m['date_of_birth']) : '',
+          'Nationality' => $m['nationality'],
+          'Address' => $address,
+          'Chapter' => $m['chapter_name'] ?: 'None',
+          'Directory consent' => $m['directory_consent'] ? 'Yes' : 'No',
+      ]); ?>
+    </section>
+
     <?php if (($m['member_type'] ?? 'alumni') === 'staff'): ?>
-    <h3>Gulu University staff</h3>
-    <p><strong><?= e($m['staff_position']) ?></strong> &middot; <?= e($m['staff_department']) ?><br>
-      Joined <?= $m['staff_joined_on'] ? e(fmt_date($m['staff_joined_on'])) : 'not given' ?>
-      <?= $m['staff_joined_on'] ? ' (' . e(max(0, (int) date_diff(date_create($m['staff_joined_on']), date_create('today'))->y)) . ' years)' : '' ?>
-      <?= $m['staff_terms'] ? ' &middot; ' . e(STAFF_TERMS[$m['staff_terms']] ?? '') : '' ?> &middot; <?= e(STAFF_STATUS[$m['staff_status']] ?? '') ?>
-      <?= $m['staff_no'] ? '<br>Staff no. ' . e($m['staff_no']) : '' ?></p>
+    <section class="card">
+      <h3>Gulu University staff</h3>
+      <?php $rows([
+          'Position' => $m['staff_position'],
+          'Department' => $m['staff_department'],
+          'Date joined' => $m['staff_joined_on'] ? fmt_date($m['staff_joined_on']) . ' (' . max(0, (int) date_diff(date_create($m['staff_joined_on']), date_create('today'))->y) . ' years)' : 'Not given',
+          'Terms' => $m['staff_terms'] ? (STAFF_TERMS[$m['staff_terms']] ?? '') : '',
+          'Status' => STAFF_STATUS[$m['staff_status']] ?? '',
+          'Staff no.' => $m['staff_no'],
+      ]); ?>
+    </section>
     <?php endif; ?>
-    <h3>Academic</h3>
-    <p><?= e($m['programme']) ?> (<?= e($m['qualification_level']) ?>)<br><?= e($m['college']) ?> &middot; graduated <?= e($m['graduation_year']) ?>
-      <?= $m['student_reg_no'] ? '<br>Reg. no. ' . e($m['student_reg_no']) : '' ?></p>
-    <p><strong>Basis for eligibility:</strong><br><?= nl2br(e($m['eligibility_details'])) ?></p>
-    <h3>Employment</h3>
-    <p><?= e(EMPLOYMENT_LABELS[$m['employment_status']] ?? '') ?><?= $m['employer'] ? ' &middot; ' . e($m['employer']) : '' ?><?= $m['profession'] ? ' &middot; ' . e($m['profession']) : '' ?></p>
-    <p><strong>Interests:</strong> <?= e($m['interests'] ?: 'none given') ?><br><strong>Chapter:</strong> <?= e($m['chapter_name'] ?: 'none') ?> &middot; <strong>Directory consent:</strong> <?= $m['directory_consent'] ? 'yes' : 'no' ?><br>
-      <strong>Applied:</strong> <?= e(fmt_date($m['created_at'], 'j M Y')) ?></p>
+
+    <section class="card">
+      <h3>Academic and eligibility</h3>
+      <?php $rows([
+          'Programme' => $m['programme'],
+          'Qualification' => $m['qualification_level'],
+          'Faculty / college' => $m['college'],
+          'Graduated' => $m['graduation_year'],
+          'Registration no.' => $m['student_reg_no'],
+          'Basis for eligibility' => $m['eligibility_details'],
+      ]); ?>
+    </section>
+
+    <section class="card">
+      <h3>Employment and interests</h3>
+      <?php $rows([
+          'Employment' => EMPLOYMENT_LABELS[$m['employment_status']] ?? '',
+          'Employer' => $m['employer'],
+          'Profession' => $m['profession'],
+          'Interests' => $m['interests'] ?: 'None given',
+      ]); ?>
+    </section>
+
+    <section class="card" id="payments">
+      <h3>Payments and proof</h3>
+      <?php foreach ($pays as $x): ?>
+        <article class="mr-pay">
+          <div class="mr-pay-top">
+            <strong>UGX <?= e(number_format((float) $x['amount'])) ?></strong>
+            <span class="badge <?= $payBadge[$x['status']] ?>"><?= e(ucfirst($x['status'])) ?></span>
+            <?php if ($x['proof_file']): ?><a class="btn secondary" href="<?= e(member_file_url('proof', (int) $x['id'])) ?>" target="_blank" rel="noopener">View proof</a><?php else: ?><span class="meta">No proof attached</span><?php endif; ?>
+          </div>
+          <p class="meta"><?= e(ucfirst($x['purpose'])) ?> &middot; <?= e($x['method']) ?><?= $x['reference'] ? ' &middot; ref. ' . e($x['reference']) : '' ?> &middot; <?= e(fmt_date($x['paid_on'] ?: $x['created_at'])) ?></p>
+          <?php if ($x['admin_note']): ?><p class="meta"><?= e($x['admin_note']) ?></p><?php endif; ?>
+          <?php if ($x['status'] === 'pending'): ?>
+            <form method="post" class="mr-pay-form">
+              <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $m['id'] ?>"><input type="hidden" name="payment_id" value="<?= (int) $x['id'] ?>">
+              <label>Cover paid up to <input type="date" name="paid_until" value="<?= e(default_paid_until($x, $m['category'])) ?>"></label>
+              <label>Note <span class="hint">(optional)</span> <input name="note"></label>
+              <div class="row-actions"><button name="action" value="pay_verified">Verify</button><button class="danger" name="action" value="pay_rejected">Reject</button></div>
+            </form>
+          <?php endif; ?>
+        </article>
+      <?php endforeach; if (!$pays): ?><p class="meta">No payments recorded.</p><?php endif; ?>
+    </section>
   </div>
 
-  <div>
+  <div class="mr-side">
     <form method="post" class="stack card">
       <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $m['id'] ?>">
       <h3 style="margin:0">Membership decision</h3>
-      <label>Membership category <?= $m['membership_id'] ? '<span class="hint">(the issued ID keeps its original code)</span>' : '' ?>
-        <select name="category"><?php foreach (CATEGORY_LABELS as $k => $l): ?><option value="<?= $k ?>"<?= $m['category'] === $k ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select></label>
-      <label>Member type
-        <select name="member_type"><?php foreach (MEMBER_TYPES as $k => $l): ?><option value="<?= $k ?>"<?= ($m['member_type'] ?? 'alumni') === $k ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select></label>
-      <label>Subscription status
-        <select name="subscription_status"><?php foreach (['unpaid' => 'Unpaid / awaiting confirmation', 'active' => 'Active (paid up)', 'arrears' => 'In arrears'] as $k => $l): ?><option value="<?= $k ?>"<?= $m['subscription_status'] === $k ? ' selected' : '' ?>><?= $l ?></option><?php endforeach; ?></select></label>
-      <label>Paid up to <span class="hint">(ordinary members; leave blank for lifetime categories)</span> <input type="date" name="paid_until" value="<?= e($m['paid_until']) ?>"></label>
+      <div class="mr-two">
+        <label>Membership category
+          <select name="category"><?php foreach (CATEGORY_LABELS as $k => $l): ?><option value="<?= $k ?>"<?= $m['category'] === $k ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select></label>
+        <label>Member type
+          <select name="member_type"><?php foreach (MEMBER_TYPES as $k => $l): ?><option value="<?= $k ?>"<?= ($m['member_type'] ?? 'alumni') === $k ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select></label>
+        <label>Subscription status
+          <select name="subscription_status"><?php foreach (['unpaid' => 'Unpaid / awaiting confirmation', 'active' => 'Active (paid up)', 'arrears' => 'In arrears'] as $k => $l): ?><option value="<?= $k ?>"<?= $m['subscription_status'] === $k ? ' selected' : '' ?>><?= $l ?></option><?php endforeach; ?></select></label>
+        <label>Paid up to <input type="date" name="paid_until" value="<?= e($m['paid_until']) ?>"></label>
+      </div>
+      <p class="meta" style="margin:0">Leave "Paid up to" blank for lifetime categories.<?= $m['membership_id'] ? ' The issued ID keeps its original category code.' : '' ?></p>
       <label>Chapter <select name="chapter_id"><?php foreach ($chapters as $k => $l): ?><option value="<?= e($k) ?>"<?= (string) $m['chapter_id'] === (string) $k ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select></label>
       <label>Internal notes <span class="hint">(never shown to the member)</span><textarea name="admin_notes" rows="3"><?= e($m['admin_notes']) ?></textarea></label>
       <?php if (!$m['membership_id']): ?>
         <label class="check"><input type="checkbox" name="waive"> Approve without a verified payment (waiver, e.g. honorary invitation)</label>
-        <p class="meta">Approving issues the membership ID and activates the card. Member no. <?= e(member_no_label($m['member_no'])) ?> was assigned at registration.</p>
+        <button class="mr-approve" name="action" value="approve">Approve &amp; issue ID</button>
+        <p class="meta" style="margin:0">Issues the membership ID, activates the card and emails the member.</p>
       <?php endif; ?>
       <div class="row-actions">
-        <button class="secondary" name="action" value="save">Save</button>
+        <button class="secondary" name="action" value="save">Save changes</button>
         <button class="secondary" name="action" value="reset_password" onclick="return confirm('Generate a new temporary password for this member?')">Reset password</button>
-        <?php if (!$m['membership_id']): ?><button name="action" value="approve">Approve &amp; issue ID</button><?php endif; ?>
-        <?php if ($m['status'] !== 'rejected'): ?><button class="danger" name="action" value="reject" onclick="return confirm('Reject this application?')">Reject</button><?php endif; ?>
+      </div>
+      <div class="mr-danger">
+        <?php if ($m['status'] !== 'rejected'): ?><button class="danger" name="action" value="reject" onclick="return confirm('Reject this application?')">Reject application</button><?php endif; ?>
         <?php if ((int) $m['id'] !== (int) $admin['id']): ?><button class="danger" name="action" value="delete" onclick="return confirm('Permanently delete this account, profile, payments and uploaded files? This cannot be undone. The person will be able to register afresh.')">Delete &amp; allow fresh registration</button><?php endif; ?>
       </div>
     </form>
 
     <?php if ($m['membership_id']): ?>
-    <form method="post" class="stack card" style="margin-top:16px">
+    <form method="post" class="stack card">
       <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $m['id'] ?>">
       <h3 style="margin:0">Membership card</h3>
       <?php if ($m['card_status'] === 'revoked'): ?>
@@ -173,29 +271,6 @@ if (isset($_GET['id'])) {
     <?php endif; ?>
   </div>
 </div>
-
-<h2 style="margin-top:32px">Payments and proof</h2>
-<div class="table-wrap"><table>
-  <tr><th>Date</th><th>Purpose</th><th>Method / reference</th><th>Amount (UGX)</th><th>Proof</th><th>Status</th><th>Decision</th></tr>
-  <?php foreach ($pays as $x): ?>
-    <tr>
-      <td><?= e(fmt_date($x['paid_on'] ?: $x['created_at'])) ?></td><td><?= e(ucfirst($x['purpose'])) ?></td>
-      <td><?= e($x['method']) ?><br><span class="meta"><?= e($x['reference']) ?></span></td><td><?= e(number_format((float) $x['amount'])) ?></td>
-      <td><?= $x['proof_file'] ? '<a href="' . e(member_file_url('proof', (int) $x['id'])) . '" target="_blank" rel="noopener">View proof</a>' : '<span class="meta">none</span>' ?></td>
-      <td><span class="badge <?= $payBadge[$x['status']] ?>"><?= e($x['status']) ?></span><?= $x['admin_note'] ? '<br><span class="meta">' . e($x['admin_note']) . '</span>' : '' ?></td>
-      <td>
-        <?php if ($x['status'] === 'pending'): ?>
-          <form method="post" class="stack" style="gap:6px;min-width:200px">
-            <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $m['id'] ?>"><input type="hidden" name="payment_id" value="<?= (int) $x['id'] ?>">
-            <label>Cover paid up to <input type="date" name="paid_until" value="<?= e(default_paid_until($x, $m['category'])) ?>"></label>
-            <input name="note" placeholder="Note (optional)">
-            <div class="row-actions"><button name="action" value="pay_verified">Verify</button><button class="danger" name="action" value="pay_rejected">Reject</button></div>
-          </form>
-        <?php endif; ?>
-      </td>
-    </tr>
-  <?php endforeach; if (!$pays): ?><tr><td colspan="7">No payments recorded.</td></tr><?php endif; ?>
-</table></div>
     <?php
     admin_footer();
     exit;
