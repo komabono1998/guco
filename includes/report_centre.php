@@ -119,7 +119,10 @@ function rc_build(string $key, array $f): ?array
     }
     $where = [];
     $args = [];
-    $sql = fn(string $select, string $order) => q($select . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . ' ' . $order, $args)->fetchAll();
+    // By reference: the filters are added to $where and $args after this is defined.
+    $sql = function (string $select, string $order) use (&$where, &$args): array {
+        return q($select . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . ' ' . $order, $args)->fetchAll();
+    };
 
     if ($key === 'summary') {
         $all = member_report_all();

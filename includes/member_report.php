@@ -187,25 +187,116 @@ function report_stamp(array $opts): string
         . (!empty($opts['ref']) ? ' | Ref: ' . $opts['ref'] : '') . ' | Confidential: contains personal data';
 }
 
-/** Relative column widths from the longest text in each column. */
-function report_widths(array $head, array $rows): array
+/** Width in points of a string set in Helvetica (the PDF's font; Word and Excel use it as a close guide). */
+function report_text_width(string $s, float $size, bool $bold = false): float
 {
-    $max = array_fill(0, count($head), 0);
-    foreach (array_merge([$head], array_slice($rows, 0, 400)) as $n => $r) {
-        foreach (array_values($r) as $i => $v) {
-            // A heading may wrap onto two lines, so only its longest word has to fit.
-            $len = $n === 0 ? max(array_map('mb_strlen', preg_split('/\s+/u', (string) $v) ?: [''])) : mb_strlen((string) $v);
-            $max[$i] = max($max[$i], min($len, 42));
+    static $w = null;
+    if ($w === null) {
+        $table = [
+            '278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584',
+            '278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584',
+        ];
+        $w = array_map(fn($t) => array_map('intval', explode(',', $t)), $table);
+    }
+    $sum = 0;
+    foreach (mb_str_split($s) as $ch) {
+        $sum += $w[$bold ? 1 : 0][mb_ord($ch) - 32] ?? 556;
+    }
+    return $sum * $size / 1000;
+}
+
+/** Columns that carry nothing at all are left off the printed page, so the table stays clean. */
+function report_drop_empty(array $head, array $rows): array
+{
+    $rows = array_map('array_values', array_values($rows));
+    if (!$rows) {
+        return [$head, $rows];
+    }
+    $keep = [];
+    foreach ($head as $i => $h) {
+        if ($h === 'Signature' || array_filter(array_column($rows, $i), fn($v) => trim((string) $v) !== '')) {
+            $keep[] = $i;
         }
     }
-    return array_map(fn($m) => max(4, $m), $max);
+    return [array_map(fn($i) => $head[$i], $keep), array_map(fn($r) => array_map(fn($i) => $r[$i], $keep), $rows)];
+}
+
+/** How each column is set: C centred (numbers and short codes), R right (money), J justified text. */
+function report_align(array $head): array
+{
+    return array_map(function ($h) {
+        if (in_array($h, ['No.', 'GUCO No.', 'Sex', 'Graduation series', 'Graduation year', 'Subscribed year', 'Number', 'Share', 'Currency', 'Checked in'], true)) {
+            return 'C';
+        }
+        return str_starts_with((string) $h, 'Amount') ? 'R' : 'J';
+    }, $head);
+}
+
+/**
+ * Column widths in points that fill $avail. No column is made narrower than its longest word, so numbers and headings
+ * are never broken in two; the font is reduced a little when a report has too many columns for that.
+ * Returns [widths, font size].
+ */
+function report_layout(array $head, array $rows, float $avail, float $pad = 4.0): array
+{
+    $sample = array_slice($rows, 0, 600);
+    for ($size = 8.0; ; $size -= 0.5) {
+        $min = $natural = [];
+        foreach ($head as $i => $h) {
+            $least = $most = 0.0;
+            foreach (preg_split('/\s+/u', trim((string) $h)) as $word) {
+                $least = max($least, report_text_width($word, $size, true));
+            }
+            $most = report_text_width((string) $h, $size, true);
+            foreach ($sample as $r) {
+                $value = trim((string) ($r[$i] ?? ''));
+                if ($value === '') {
+                    continue;
+                }
+                $most = max($most, report_text_width($value, $size));
+                foreach (preg_split('/\s+/u', $value) as $word) {
+                    $least = max($least, report_text_width($word, $size));
+                }
+            }
+            if ($h === 'Signature') {
+                $least = $most = 120.0;
+            }
+            $min[$i] = min($least, 150.0) + 2 * $pad + 1;
+            $natural[$i] = max($min[$i], min($most, 230.0) + 2 * $pad + 1);
+        }
+        if (array_sum($min) <= $avail || $size <= 6.0) {
+            break;
+        }
+    }
+    $lo = array_sum($min);
+    $hi = array_sum($natural);
+    if ($hi <= $avail) {
+        $widths = array_map(fn($n) => $n * $avail / $hi, $natural);
+    } elseif ($lo <= $avail) {
+        // Only the widest columns wrap: find the cap on column width at which the table just fits.
+        $at = fn(float $cap) => array_map(fn($m, $n) => max($m, min($n, $cap)), $min, $natural);
+        $low = 0.0;
+        $high = max($natural);
+        for ($k = 0; $k < 40; $k++) {
+            $mid = ($low + $high) / 2;
+            array_sum($at($mid)) > $avail ? $high = $mid : $low = $mid;
+        }
+        $widths = $at($low);
+        $widths = array_map(fn($w) => $w * $avail / array_sum($widths), $widths);
+    } else {
+        $widths = array_map(fn($m) => $m * $avail / $lo, $min);
+    }
+    return [array_values($widths), $size];
 }
 
 function member_report_xlsx(string $title, array $head, array $rows, string $subtitle, array $opts = []): string
 {
-    $cells = function (array $row, int $r, int $style) {
+    $align = report_align($head);
+    // A style per cell when a list is given (one for each column), otherwise the same style across the row.
+    $cells = function (array $row, int $r, int|array $styles) {
         $x = '';
         foreach (array_values($row) as $i => $v) {
+            $style = is_array($styles) ? $styles[$i] : $styles;
             $x .= '<c r="' . mr_col($i) . $r . '" t="inlineStr"' . ($style ? ' s="' . $style . '"' : '') . '><is><t xml:space="preserve">' . mr_x((string) $v) . '</t></is></c>';
         }
         return '<row r="' . $r . '">' . $x . '</row>';
@@ -213,22 +304,24 @@ function member_report_xlsx(string $title, array $head, array $rows, string $sub
     $top = [[LETTER_ORG, 2], [LETTER_ADDRESS . ' | ' . implode(' | ', LETTER_CONTACT), 3], [$title, 2], [$subtitle, 3], [report_stamp($opts), 3]];
     $headRow = count($top) + 1;
     $sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"><pane ySplit="' . $headRow . '" topLeftCell="A' . ($headRow + 1) . '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>';
-    foreach (report_widths($head, $rows) as $i => $w) {
-        $sheet .= '<col min="' . ($i + 1) . '" max="' . ($i + 1) . '" width="' . max(7, min(46, $w + 3)) . '" customWidth="1"/>';
+    [$points] = report_layout($head, array_map('array_values', $rows), 900.0);
+    foreach ($points as $i => $w) {
+        $sheet .= '<col min="' . ($i + 1) . '" max="' . ($i + 1) . '" width="' . round(max(6, min(52, $w / 4.6)), 1) . '" customWidth="1"/>';
     }
+    $dataStyles = array_map(fn($a) => ['J' => 4, 'C' => 5, 'R' => 6][$a], $align);
     $sheet .= '</cols><sheetData>';
     foreach ($top as $n => [$text, $style]) {
         $sheet .= $cells([$text], $n + 1, $style);
     }
     $sheet .= $cells($head, $headRow, 1);
     foreach (array_values($rows) as $n => $r) {
-        $sheet .= $cells($r, $headRow + 1 + $n, 4);
+        $sheet .= $cells($r, $headRow + 1 + $n, $dataStyles);
     }
     $sheet .= '</sheetData><autoFilter ref="A' . $headRow . ':' . mr_col(count($head) - 1) . (count($rows) + $headRow) . '"/>'
         . '<printOptions horizontalCentered="1"/><pageMargins left="0.3" right="0.3" top="0.7" bottom="0.7" header="0.3" footer="0.3"/>'
         . '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>'
         . '<headerFooter><oddHeader>' . mr_x('&L&B' . LETTER_ORG . '&R' . LETTER_WATERMARK) . '</oddHeader><oddFooter>' . mr_x('&L&8' . str_replace('&', '&&', report_stamp($opts)) . '&R&8Page &P of &N') . '</oddFooter></headerFooter></worksheet>';
-    $styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="14"/><color rgb="FF14532D"/><name val="Calibri"/></font><font><sz val="9"/><color rgb="FF555555"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF14532D"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs></styleSheet>';
+    $styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="14"/><color rgb="FF14532D"/><name val="Calibri"/></font><font><sz val="9"/><color rgb="FF555555"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF14532D"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF8FA897"/></left><right style="thin"><color rgb="FF8FA897"/></right><top style="thin"><color rgb="FF8FA897"/></top><bottom style="thin"><color rgb="FF8FA897"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="justify" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1"/></xf></cellXfs></styleSheet>';
     return mr_zip([
         '[Content_Types].xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
         '_rels/.rels' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
@@ -241,28 +334,29 @@ function member_report_xlsx(string $title, array $head, array $rows, string $sub
 
 function member_report_docx(string $title, array $head, array $rows, string $subtitle, array $opts = []): string
 {
-    $n = max(1, count($head));
+    [$head, $rows] = report_drop_empty($head, $rows);
     $total = 15398; // usable width in twentieths of a point: landscape A4 with 12.7 mm margins
-    $rel = report_widths($head, $rows);
-    $sum = array_sum($rel);
-    $w = array_map(fn($x) => (int) floor($total * $x / $sum), $rel);
+    [$points, $fontSize] = report_layout($head, $rows, $total / 20);
+    $w = array_map(fn($x) => (int) floor($x * 20), $points);
+    $align = array_map(fn($a) => ['J' => 'both', 'C' => 'center', 'R' => 'right'][$a], report_align($head));
     $run = function (string $text, int $size, string $color = '1A1A1A', bool $bold = false) {
         return '<w:r><w:rPr>' . ($bold ? '<w:b/>' : '') . '<w:color w:val="' . $color . '"/><w:sz w:val="' . $size . '"/></w:rPr><w:t xml:space="preserve">' . mr_x($text) . '</w:t></w:r>';
     };
     $para = fn(string $runs, string $extra = '') => '<w:p><w:pPr>' . $extra . '<w:spacing w:before="0" w:after="20"/></w:pPr>' . $runs . '</w:p>';
-    $cell = function (string $text, bool $header, int $width) use ($run, $para) {
+    $cell = function (string $text, bool $header, int $width, string $jc) use ($run, $fontSize) {
         $fill = $header ? '<w:shd w:val="clear" w:color="auto" w:fill="14532D"/>' : '';
-        return '<w:tc><w:tcPr><w:tcW w:w="' . $width . '" w:type="dxa"/>' . $fill . '</w:tcPr>' . $para($run($text, 15, $header ? 'FFFFFF' : '1A1A1A', $header)) . '</w:tc>';
+        return '<w:tc><w:tcPr><w:tcW w:w="' . $width . '" w:type="dxa"/>' . $fill . '<w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:spacing w:before="30" w:after="30" w:line="240" w:lineRule="auto"/><w:jc w:val="' . $jc . '"/></w:pPr>'
+            . $run($text, (int) round($fontSize * 2), $header ? 'FFFFFF' : '1A1A1A', $header) . '</w:p></w:tc>';
     };
-    $tr = function (array $r, bool $header) use ($cell, $w) {
+    $tr = function (array $r, bool $header) use ($cell, $w, $align) {
         $x = '';
         foreach (array_values($r) as $i => $v) {
-            $x .= $cell((string) $v, $header, $w[$i]);
+            $x .= $cell((string) $v, $header, $w[$i], $header ? 'center' : $align[$i]);
         }
         return '<w:tr><w:trPr><w:cantSplit/>' . ($header ? '<w:tblHeader/>' : '') . '</w:trPr>' . $x . '</w:tr>';
     };
     $body = $para($run($title, 28, '14532D', true)) . $para($run($subtitle, 17, '555555'))
-        . '<w:tbl><w:tblPr><w:tblW w:w="' . array_sum($w) . '" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="4" w:color="BBBBBB"/><w:left w:val="single" w:sz="4" w:color="BBBBBB"/><w:bottom w:val="single" w:sz="4" w:color="BBBBBB"/><w:right w:val="single" w:sz="4" w:color="BBBBBB"/><w:insideH w:val="single" w:sz="4" w:color="DDDDDD"/><w:insideV w:val="single" w:sz="4" w:color="DDDDDD"/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="60" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>'
+        . '<w:tbl><w:tblPr><w:tblW w:w="' . array_sum($w) . '" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="4" w:color="8FA897"/><w:left w:val="single" w:sz="4" w:color="8FA897"/><w:bottom w:val="single" w:sz="4" w:color="8FA897"/><w:right w:val="single" w:sz="4" w:color="8FA897"/><w:insideH w:val="single" w:sz="4" w:color="8FA897"/><w:insideV w:val="single" w:sz="4" w:color="8FA897"/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>'
         . implode('', array_map(fn($x) => '<w:gridCol w:w="' . $x . '"/>', $w)) . '</w:tblGrid>' . $tr($head, true);
     foreach ($rows as $r) {
         $body .= $tr($r, false);
@@ -315,65 +409,90 @@ function member_report_docx(string $title, array $head, array $rows, string $sub
 /* ---------- a small PDF writer: A4 landscape headed paper, watermark, footer and a table with wrapped cells ---------- */
 function member_report_pdf(string $title, array $head, array $rows, string $subtitle, array $opts = []): string
 {
-    $W = 842.0; $H = 595.0; $mx = 28.0; $top = 132.0; $bottom = 48.0; $fs = 7.5; $lh = 9.5; $pad = 3.0;
+    $W = 842.0; $H = 595.0; $mx = 28.0; $top = 132.0; $bottom = 48.0; $pad = 4.0;
     $enc = fn($s) => (string) iconv('UTF-8', 'Windows-1252//TRANSLIT//IGNORE', $s);
     $esc = fn($s) => str_replace(['\\', '(', ')', "\r", "\n"], ['\\\\', '\\(', '\\)', ' ', ' '], $enc($s));
-    $cw = 0.54 * $fs; // average character width
+    [$head, $rows] = report_drop_empty($head, $rows);
     $text = fn(float $x, float $y, string $s, float $size, string $rgb = '0.1 0.1 0.1', bool $bold = false) =>
         sprintf("%s rg BT /F%d %.1f Tf 1 0 0 1 %.2f %.2f Tm (%s) Tj ET\n", $rgb, $bold ? 2 : 1, $size, $x, $y, $esc($s));
     $green = '0.078 0.325 0.176';
     $grey = '0.3 0.3 0.3';
-    $n = count($head);
     $avail = $W - 2 * $mx;
-    $want = array_map(fn($m) => $m * $cw + 2 * $pad, report_widths($head, $rows));
-    $scale = min(1.6, $avail / array_sum($want));
-    $cols = array_map(fn($w) => $w * $scale, $want);
-    if (array_sum($cols) < $avail) {
-        $cols = array_map(fn($w) => $w * $avail / array_sum($cols), $cols);
-    }
-    $wrap = function (string $value, float $width) use ($cw, $pad) {
-        $per = max(3, (int) floor(($width - 2 * $pad) / $cw + 0.01));
+    [$cols, $fs] = report_layout($head, $rows, $avail, $pad);
+    $lh = $fs + 2.2;
+    $align = report_align($head);
+    $tableW = array_sum($cols);
+    // Breaks a cell's text into lines that fit its box, splitting a word only if it is wider than the box.
+    $wrap = function (string $value, float $width, bool $bold = false) use ($fs, $pad) {
+        $room = $width - 2 * $pad;
         $lines = [];
-        foreach (preg_split('/\s+/u', trim($value)) ?: [''] as $word) {
-            while (mb_strlen($word) > $per) {
-                $lines[] = mb_substr($word, 0, $per);
-                $word = mb_substr($word, $per);
+        $line = '';
+        foreach (preg_split('/\s+/u', trim($value), -1, PREG_SPLIT_NO_EMPTY) as $word) {
+            while (report_text_width($word, $fs, $bold) > $room && mb_strlen($word) > 1) {
+                $cut = mb_strlen($word) - 1;
+                while ($cut > 1 && report_text_width(mb_substr($word, 0, $cut), $fs, $bold) > $room) {
+                    $cut--;
+                }
+                if ($line !== '') {
+                    $lines[] = $line;
+                    $line = '';
+                }
+                $lines[] = mb_substr($word, 0, $cut);
+                $word = mb_substr($word, $cut);
             }
-            $last = count($lines) - 1;
-            if ($last >= 0 && mb_strlen($lines[$last]) + 1 + mb_strlen($word) <= $per) {
-                $lines[$last] .= ' ' . $word;
+            $try = $line === '' ? $word : $line . ' ' . $word;
+            if ($line !== '' && report_text_width($try, $fs, $bold) > $room) {
+                $lines[] = $line;
+                $line = $word;
             } else {
-                $lines[] = $word;
+                $line = $try;
             }
         }
-        return array_slice($lines ?: [''], 0, 4);
+        $lines[] = $line;
+        return array_slice($lines, 0, 8);
     };
-    $rowHeight = function (array $r) use ($cols, $wrap, $lh, $pad) {
+    $rowHeight = function (array $r, bool $header = false) use ($cols, $wrap, $lh, $pad) {
         $lines = 1;
         foreach (array_values($r) as $i => $v) {
-            $lines = max($lines, count($wrap((string) $v, $cols[$i])));
+            $lines = max($lines, count($wrap((string) $v, $cols[$i], $header)));
         }
-        return $lines * $lh + 2 * $pad - 1;
+        return $lines * $lh + 2 * $pad;
     };
     $pages = [];
     $cur = '';
     $y = $H - $top;
-    $drawRow = function (array $r, bool $header) use (&$cur, &$y, $cols, $wrap, $rowHeight, $esc, $fs, $lh, $pad, $mx, $green) {
-        $h = $rowHeight($r);
+    $drawRow = function (array $r, bool $header) use (&$cur, &$y, $cols, $align, $wrap, $rowHeight, $esc, $fs, $lh, $pad, $mx, $green, $tableW) {
+        $h = $rowHeight($r, $header);
         if ($header) {
-            $cur .= sprintf("%s rg %.2f %.2f %.2f %.2f re f\n", $green, $mx, $y - $h, array_sum($cols), $h);
+            $cur .= sprintf("%s rg %.2f %.2f %.2f %.2f re f\n", $green, $mx, $y - $h, $tableW, $h);
         }
         $x = $mx;
         foreach (array_values($r) as $i => $v) {
-            $cur .= $header ? "1 1 1 rg\nBT /F2 $fs Tf " : "0.1 0.1 0.1 rg\nBT /F1 $fs Tf ";
-            foreach ($wrap((string) $v, $cols[$i]) as $k => $line) {
-                $cur .= sprintf("1 0 0 1 %.2f %.2f Tm (%s) Tj ", $x + $pad, $y - $pad - $lh * ($k + 1) + 2.5, $esc($line));
+            // A box around every cell.
+            $cur .= sprintf("0.56 0.66 0.59 RG 0.5 w %.2f %.2f %.2f %.2f re S\n", $x, $y - $h, $cols[$i], $h);
+            $lines = $wrap((string) $v, $cols[$i], $header);
+            $room = $cols[$i] - 2 * $pad;
+            // Text sits in the middle of the box from top to bottom.
+            $base = $y - ($h - count($lines) * $lh) / 2 - $fs * 0.92;
+            $cur .= ($header ? '1 1 1' : '0.1 0.1 0.1') . ' rg BT /F' . ($header ? 2 : 1) . " $fs Tf ";
+            foreach ($lines as $k => $line) {
+                $width = report_text_width($line, $fs, $header);
+                $mode = $header ? 'C' : $align[$i];
+                $left = match ($mode) {
+                    'C' => $x + ($cols[$i] - $width) / 2,
+                    'R' => $x + $cols[$i] - $pad - $width,
+                    default => $x + $pad,
+                };
+                // Justified text: every line but the last is spread to the full width of the box,
+                // unless it is so short that the gaps between words would look wrong.
+                $gaps = substr_count($line, ' ');
+                $spread = $mode === 'J' && $k < count($lines) - 1 && $gaps > 0 && $width >= 0.7 * $room ? ($room - $width) / $gaps : 0;
+                $cur .= sprintf("%.3f Tw 1 0 0 1 %.2f %.2f Tm (%s) Tj ", $spread, $left, $base - $lh * $k, $esc($line));
             }
-            $cur .= "ET\n";
+            $cur .= "0 Tw ET\n";
             $x += $cols[$i];
         }
         $y -= $h;
-        $cur .= sprintf("0.82 0.86 0.83 RG 0.4 w %.2f %.2f m %.2f %.2f l S\n", $mx, $y, $mx + array_sum($cols), $y);
     };
     $newPage = function () use (&$pages, &$cur, &$y, $H, $top, $head, $drawRow) {
         if ($cur !== '') {
