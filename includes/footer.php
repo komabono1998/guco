@@ -66,6 +66,7 @@ $ftSocials = ['social_facebook' => 'Facebook', 'social_x' => 'X', 'social_linked
           <li><span class="ft-ci"><?= icon('map-pin', 18) ?></span><span><?= ct('footer.address') ?></span></li>
           <?php if (setting('contact_email')): ?><li><span class="ft-ci"><?= icon('mail', 18) ?></span><a href="mailto:<?= e(setting('contact_email')) ?>"><?= e(setting('contact_email')) ?></a></li><?php endif; ?>
           <?php if (setting('contact_phone')): ?><li><span class="ft-ci"><?= icon('phone', 18) ?></span><span><?= e(setting('contact_phone')) ?></span></li><?php endif; ?>
+          <?php if ($ftSupport = support_contact()): ?><li><span class="ft-ci"><?= icon('phone', 18) ?></span><span><?= e($ftSupport[0]) ?> <a href="<?= e($ftSupport[1]) ?>" target="_blank" rel="noopener">Chat on WhatsApp</a></span></li><?php endif; ?>
           <?php if (setting('office_hours')): ?><li><span class="ft-ci"><?= icon('clock', 18) ?></span><span><?= e(setting('office_hours')) ?></span></li><?php endif; ?>
         </ul>
         <a class="ft-msg" href="<?= url('contact.php') ?>">Send us a message <?= icon('arrow-right', 16) ?></a>
@@ -90,6 +91,7 @@ $ftSocials = ['social_facebook' => 'Facebook', 'social_x' => 'X', 'social_linked
   </div>
 </footer>
 <button type="button" class="to-top" id="toTop" aria-label="Back to top" onclick="window.scrollTo({top:0,behavior:'smooth'})"><?= icon('arrow-right', 20) ?></button>
+<?= support_float() ?>
 <script src="<?= asset('assets/js/countdown.js') ?>"></script>
 <script src="<?= asset('assets/js/site.js') ?>" defer></script>
 <script>

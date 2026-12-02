@@ -99,5 +99,5 @@ function auth_page_open(string $variant, string $title): void
 
 function auth_page_close(): void
 {
-    echo "</body>\n</html>\n";
+    echo support_float() . "</body>\n</html>\n";
 }

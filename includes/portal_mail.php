@@ -21,6 +21,19 @@ function support_contact(): ?array
     return ["For any guidance or support, call or WhatsApp $phone" . ($name !== '' ? " ($name)" : '') . '.', 'https://wa.me/' . $digits];
 }
 
+/** A floating "Help on WhatsApp" button for every page; empty until a support number is set. */
+function support_float(): string
+{
+    $s = support_contact();
+    if (!$s) {
+        return '';
+    }
+    return '<style>.help-wa{position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:60;display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 18px 0 14px;border-radius:99px;background:#14532d;color:#fff!important;font:700 14px/1.2 system-ui,Arial,sans-serif;text-decoration:none;border:2px solid #f2b807;box-shadow:0 8px 22px rgba(15,40,28,.35)}'
+        . '.help-wa svg{width:22px;height:22px;flex:none}@media(max-width:640px){.help-wa{width:50px;height:50px;padding:0;justify-content:center;border-radius:50%}.help-wa span{display:none}}@media print{.help-wa{display:none}}</style>'
+        . '<a class="help-wa" href="' . e($s[1]) . '" target="_blank" rel="noopener" title="' . e($s[0]) . '" aria-label="' . e($s[0]) . '">'
+        . '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"/></svg><span>Help on WhatsApp</span></a>';
+}
+
 /**
  * Builds and sends a portal email.
  * $sections: list of ['title' => string, 'lines' => string[]] (shown as a list) or ['title' => string, 'steps' => string[]] (numbered)

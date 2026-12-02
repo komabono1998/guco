@@ -88,5 +88,9 @@ function portal_header(string $title): void
 
 function portal_footer(): void
 {
-    echo "  </main>\n</div>\n</body>\n</html>\n";
+    $support = support_contact();
+    if ($support) {
+        echo '<p class="noprint" style="margin:28px 0 70px;padding:14px 16px;background:#fff8e1;border-radius:12px">' . e($support[0]) . ' <a href="' . e($support[1]) . '" target="_blank" rel="noopener">Chat on WhatsApp</a></p>';
+    }
+    echo "  </main>\n</div>\n" . support_float() . "</body>\n</html>\n";
 }
