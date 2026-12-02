@@ -21,7 +21,7 @@ const ADMIN_GROUPS = [
         ['Programmes', 'programmes.php', 'programmes', 'briefcase', null], ['Awards', 'awards.php', 'awards', 'award', null],
     ],
     'Membership' => [
-        ['Members', 'members.php', 'members', 'id-card', 'members'], ['Payments', 'payments.php', 'payments', 'credit-card', 'payments'],
+        ['Members', 'members.php', 'members', 'id-card', 'members'], ['Portal accounts', 'portal_accounts.php', 'members', 'user', null], ['Payments', 'payments.php', 'payments', 'credit-card', 'payments'],
         ['Import / export', 'members_import.php', 'members', 'folder', null], ['Existing members', 'legacy_members.php', 'members', 'users', null], ['Members database', 'member_reports.php', 'members', 'file', null],
     ],
     'Giving and careers' => [
@@ -76,6 +76,7 @@ const ADMIN_DESC = [
     'programmes.php' => 'Programme impact reports',
     'awards.php' => 'Awards and recognition',
     'members.php' => 'Applications and member accounts',
+    'portal_accounts.php' => 'Members who can already sign in',
     'payments.php' => 'Verify subscription payments',
     'members_import.php' => 'Import and export member lists',
     'legacy_members.php' => 'The register of existing members',
