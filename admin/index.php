@@ -40,7 +40,14 @@ $delta = function (int $now, int $prev) {
 
 // ---- KPIs ----
 $kpis = [];
+$pendingApps = [];
 if (can('members')) {
+    // Every application still waiting for a decision, oldest first.
+    $pendingApps = q("SELECT u.id, u.full_name, u.email, u.created_at, p.member_no, p.category, p.pay_later, p.admin_notes,
+            (SELECT COUNT(*) FROM member_payments mp WHERE mp.user_id = u.id AND mp.status = 'pending') AS pay_pending,
+            (SELECT COUNT(*) FROM member_payments mp WHERE mp.user_id = u.id AND mp.status = 'verified') AS pay_ok
+        FROM users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE u.status = 'pending' ORDER BY u.created_at, u.id")->fetchAll();
+    $kpis[] = ['members.php?status=pending', 'Pending applications', $num(count($pendingApps)), $pendingApps ? 'Waiting for your review' : 'Nothing waiting', 'user-plus', ''];
     $total = $n("SELECT COUNT(*) FROM users WHERE role = 'member' AND status = 'approved'");
     $applied = $n("SELECT COUNT(*) FROM users WHERE role = 'member' AND created_at >= ?", [$monthStart]);
     $appliedPrev = $n("SELECT COUNT(*) FROM users WHERE role = 'member' AND created_at >= ? AND created_at < ?", [$lastMonthStart, $monthStart]);
@@ -194,6 +201,29 @@ admin_header('Dashboard');
   <div class="prog"><strong>Website setup: <?= $pct ?>%</strong><div class="bar"><i style="width:<?= $pct ?>%"></i></div><small><?= $done ?> of <?= count($check) ?> launch tasks done &middot; <a href="#setup" style="color:#fff">see the list</a></small></div>
   <?php endif; ?>
 </section>
+
+<?php if (can('members')): ?>
+<section class="wid pend" id="pending">
+  <h3>Applications awaiting review <small><?= count($pendingApps) ?> pending</small></h3>
+  <?php if ($pendingApps): ?>
+    <div class="table-wrap pend-scroll"><table>
+      <tr><th>Applicant</th><th>Member no.</th><th>Category</th><th>Applied</th><th>Payment</th><th></th></tr>
+      <?php foreach ($pendingApps as $a): ?>
+        <tr>
+          <td><strong><?= e($a['full_name']) ?></strong><?= str_contains((string) $a['admin_notes'], 'POSSIBLE DUPLICATE') ? ' <span class="badge bad">Possible duplicate</span>' : '' ?><br><span class="meta"><?= e($a['email']) ?></span></td>
+          <td><?= $a['member_no'] ? e(member_no_label($a['member_no'])) : '-' ?></td>
+          <td><?= e(CATEGORY_LABELS[$a['category']] ?? '') ?></td>
+          <td><?= e(fmt_date($a['created_at'], 'j M Y, g:ia')) ?></td>
+          <td><?php if ($a['pay_ok']): ?><span class="badge">verified</span><?php elseif ($a['pay_pending']): ?><span class="badge warn">to verify</span><?php else: ?><span class="badge warn"><?= $a['pay_later'] ? 'will pay later' : 'not received' ?></span><?php endif; ?></td>
+          <td><a class="btn" href="members.php?id=<?= (int) $a['id'] ?>">Review</a></td>
+        </tr>
+      <?php endforeach; ?>
+    </table></div>
+  <?php else: ?>
+    <div class="allclear"><?= icon('check-circle', 34) ?><strong>No applications are waiting</strong><br>New registrations appear here as soon as the form is submitted.</div>
+  <?php endif; ?>
+</section>
+<?php endif; ?>
 
 <?php if ($kpis): ?>
 <div class="kpis">
