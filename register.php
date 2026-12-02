@@ -181,7 +181,7 @@ if ($open && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['uid'] = $uid;
         $memberNo = (int) q('SELECT member_no FROM member_profiles WHERE user_id = ?', [$uid])->fetchColumn();
         notify($uid, 'Welcome to GUCO', 'Your application was received. Track it, your payments and everything else from this portal.', 'member/');
-        portal_welcome_mail([
+        $mailed = portal_welcome_mail([
             'mode' => 'applied', 'name' => $name, 'email' => $email,
             'facts' => array_filter([
                 'GUCO No.' => $claimNow ? $claimNow['guco_no'] . ' (your existing number, kept)' : $gucoNo . ' (your new number)',
@@ -193,10 +193,12 @@ if ($open && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 'Your Membership ID and card are issued when you are approved. We will email you.',
             ],
         ]);
-        flash($payLater
-            ? 'Application received. Your payment is still to come: pay through the approved channel and upload your proof under Payments in your portal. Your membership is approved once the payment is verified.'
-            : 'Application received. The Secretariat will verify your payment and approve your membership; your membership ID is issued on approval.');
-        redirect('member/');
+        $_SESSION['reg_success'] = [
+            'uid' => $uid, 'name' => $name, 'email' => $email, 'mailed' => $mailed, 'existing' => (bool) $claimNow,
+            'guco' => $claimNow ? $claimNow['guco_no'] : $gucoNo, 'member_no' => member_no_label($memberNo),
+            'payment' => $payLater || !($proof || $amount > 0) ? 'due' : 'received',
+        ];
+        redirect('register_success.php');
     }
 }
 require __DIR__ . '/includes/header.php';

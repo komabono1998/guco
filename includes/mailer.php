@@ -92,10 +92,18 @@ function deliver_mail(string $to, string $subject, string $text, array $opts = [
     $to = trim(str_replace(["\r", "\n", ','], '', $to));
     $subject = str_replace(["\r", "\n"], ' ', $subject);
     $smtp = config('smtp');
-    $from = is_array($smtp) && !empty($smtp['from']) ? (string) $smtp['from'] : setting('contact_email', 'no-reply@localhost');
+    $contact = setting('contact_email', 'no-reply@localhost');
+    $from = is_array($smtp) && !empty($smtp['from']) ? (string) $smtp['from'] : $contact;
+    $replyTo = $from;
+    // Without SMTP, hosts reject mail sent "from" another domain: send as this website and reply to the contact address.
+    $host = preg_replace('/^www\./', '', (string) parse_url(site_origin(), PHP_URL_HOST));
+    if ((!is_array($smtp) || empty($smtp['host'])) && preg_match('/[a-z]\.[a-z]{2,}$/i', $host) && !preg_match('/\.(local|localhost|test)$/i', $host)) {
+        $from = 'no-reply@' . $host;
+        $replyTo = $contact;
+    }
     $fromName = setting('site_name', 'Gulu University Convocation');
     $boundary = 'b' . bin2hex(random_bytes(8));
-    $headers = "From: =?UTF-8?B?" . base64_encode($fromName) . "?= <$from>\r\nReply-To: $from\r\nMIME-Version: 1.0\r\n";
+    $headers = "From: =?UTF-8?B?" . base64_encode($fromName) . "?= <$from>\r\nReply-To: $replyTo\r\nMIME-Version: 1.0\r\n";
 
     $parts = [];
     $parts[] = "Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($text));
@@ -128,7 +136,7 @@ function deliver_mail(string $to, string $subject, string $text, array $opts = [
         if (is_array($smtp) && !empty($smtp['host'])) {
             [$ok, $error] = smtp_deliver($smtp, $to, $from, $subject, $headers, $body);
         } else {
-            $ok = @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, $headers);
+            $ok = @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, $headers, filter_var($from, FILTER_VALIDATE_EMAIL) ? '-f' . $from : '');
         }
     } catch (Throwable $e) {
         $error = $e->getMessage();
