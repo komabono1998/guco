@@ -1670,3 +1670,17 @@ body.site .gs-btn.full { background: var(--gold); color: #1a1a1a; border-color: 
 
 body.site .orb-ph.p1 img { object-position: 60% 22%; }
 body.site .orb-ph.p2 img { object-position: 62% 40%; }
+
+/* ---------- Event registration chooser and notice ---------- */
+body.site .join-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 20px 0; }
+body.site .join-choice { display: flex; flex-direction: column; gap: 6px; padding: 20px; border-radius: 20px; background: #fff; border: 2px solid #e1ece5; border-bottom: 5px solid var(--gold); color: #1a2b20; text-decoration: none; box-shadow: 0 8px 20px rgba(15, 40, 28, .06); transition: transform .2s, box-shadow .2s; }
+body.site .join-choice:hover { transform: translateY(-4px); box-shadow: 0 16px 32px rgba(15, 40, 28, .12); }
+body.site .join-choice b { font-size: 1.1rem; color: var(--green); }
+body.site .join-choice small { color: var(--muted); line-height: 1.5; flex: 1; }
+body.site .jc-n { width: 36px; height: 36px; border-radius: 12px; background: var(--green); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; }
+body.site .jc-go { margin-top: 8px; font-weight: 700; color: var(--green); }
+body.site .reg-window { margin: 12px 0 6px; }
+body.site .event-cta { margin: 14px 0; }
+@media (max-width: 800px) { body.site .join-choices { grid-template-columns: 1fr; } }
+body.site .event-hero h2 { color: #fff; }
+body.site .event-hero .reg-window { color: #fff; }

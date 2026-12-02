@@ -74,6 +74,9 @@ if (!$ev): ?>
       </div>
       <?php if ($ev['description']): ?><p><?= nl2br(e($ev['description'])) ?></p><?php endif; ?>
       <?php if ($ev['extra_details']): ?><h2>More details</h2><p><?= nl2br(e($ev['extra_details'])) ?></p><?php endif; ?>
+      <?php if (event_join_state($ev) || event_notice_url($ev)): ?>
+        <div class="event-cta"><?= event_join_window($ev) ?><p><?= event_join_buttons($ev) ?></p></div>
+      <?php endif; ?>
       <?php if ($ev['starts_at']): ?><p><a class="btn secondary" href="<?= url('event_ics.php?id=' . (int) $ev['id']) ?>">Add to calendar</a></p><?php endif; ?>
     </div>
   </div>

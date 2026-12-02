@@ -57,7 +57,8 @@ $qs = fn($m) => '?' . http_build_query(array_filter(['month' => $m, 'category' =
     <?= event_countdown($ev, 'small') ?>
     <p><?= e(excerpt((string) $ev['description'], 140)) ?></p>
     <p><a class="btn secondary" href="<?= url('event_view.php?id=' . (int) $ev['id']) ?>">Details</a>
-      <?php if ($ev['registration_open'] && $ev['status'] === 'scheduled'): ?><a class="btn" href="<?= url('event_view.php?id=' . (int) $ev['id'] . '#register') ?>">Register</a><?php endif; ?></p>
+      <?php if ($ev['registration_open'] && $ev['status'] === 'scheduled'): ?><a class="btn" href="<?= url('event_view.php?id=' . (int) $ev['id'] . '#register') ?>">Register</a><?php endif; ?>
+      <?= event_join_buttons($ev) ?></p>
   </article>
 <?php endforeach; ?>
 </div>

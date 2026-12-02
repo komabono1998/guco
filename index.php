@@ -80,7 +80,9 @@ $progIcons = ['users', 'graduation', 'heart', 'award'];
     <h2><?= e($spot['title']) ?></h2>
     <p><?= e(event_when($spot, 'l j M Y, g:ia')) ?><?= event_where($spot) ? ' &middot; ' . e(event_where($spot)) : '' ?></p>
     <?= event_countdown($spot) ?>
+    <?= event_join_window($spot, 'on-dark') ?>
     <a class="btn" href="<?= url('event_view.php?id=' . (int) $spot['id']) ?>">View details</a>
+    <?= event_join_buttons($spot, true) ?>
     <?php if ($spot['registration_open']): ?><a class="btn outline" href="<?= url('event_view.php?id=' . (int) $spot['id'] . '#register') ?>">Register</a><?php endif; ?>
   </div>
 </section>
