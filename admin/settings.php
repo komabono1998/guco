@@ -6,6 +6,8 @@ $fields = [
         'contact_email' => ['Official GUCO email', 'text'], 'contact_phone' => ['Official telephone number', 'text'],
         'office_hours' => ['Secretariat office hours', 'text'], 'membership_contact' => ['Membership support contact', 'text'],
         'chapter_contact' => ['Chapter enquiries contact', 'text'],
+        'support_name' => ['Guidance and support person (name shown in member emails)', 'text'],
+        'support_phone' => ['Guidance and support number for calls and WhatsApp (shown in member emails and after registration)', 'text'],
     ],
     'Security' => [
         'admin_2fa' => ['Require an email code (two-step sign-in) for every staff login. Keep this on. Turn it off only if the site cannot send email, and tell the Secretariat.', 'check'],

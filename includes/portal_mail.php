@@ -5,6 +5,22 @@
  * administrator created for the member, which the email asks them to change.
  */
 
+/** The guidance and support contact set in Admin > Settings: [line of text, WhatsApp link], or null when no number is set. */
+function support_contact(): ?array
+{
+    $phone = trim(setting('support_phone'));
+    if ($phone === '') {
+        return null;
+    }
+    $name = trim(setting('support_name'));
+    $digits = preg_replace('/\D/', '', $phone);
+    // Local Ugandan numbers (07...) need the country code for a WhatsApp link.
+    if (str_starts_with($digits, '0')) {
+        $digits = '256' . substr($digits, 1);
+    }
+    return ["For any guidance or support, call or WhatsApp $phone" . ($name !== '' ? " ($name)" : '') . '.', 'https://wa.me/' . $digits];
+}
+
 /**
  * Builds and sends a portal email.
  * $sections: list of ['title' => string, 'lines' => string[]] (shown as a list) or ['title' => string, 'steps' => string[]] (numbered)
@@ -31,6 +47,8 @@ function portal_mail_send(string $to, string $subject, string $heading, string $
         }
         $text .= "\n";
     }
+    $support = support_contact();
+    $text .= $support ? $support[0] . "\nWhatsApp: " . $support[1] . "\n" : '';
     $text .= ($help !== '' ? "Need help? Reply to this email or write to $help.\n" : "Need help? Use Support inside the portal, or contact the Secretariat.\n")
         . "We will never ask you for your password by email.\n\n$site";
 
@@ -71,6 +89,7 @@ function portal_mail_send(string $to, string $subject, string $heading, string $
         . '<p style="margin:10px 0 0;font:12px/1.5 Arial,sans-serif;color:#5b665f">Or copy this link into your browser:<br><a href="' . $h($button[1]) . '" style="color:#14532d;word-break:break-all">' . $h($button[1]) . '</a></p>'
         . $body
         . '<p style="margin:28px 0 0;padding:14px 16px;background:#fff8e1;border-radius:10px;font:13px/1.5 Arial,sans-serif;color:#5a4a00">'
+        . ($support ? '<strong>' . $h($support[0]) . '</strong> <a href="' . $h($support[1]) . '" style="color:#14532d;font-weight:bold">Chat on WhatsApp</a><br>' : '')
         . ($help !== '' ? 'Need help? Reply to this email or write to <a href="mailto:' . $h($help) . '" style="color:#14532d">' . $h($help) . '</a>.' : 'Need help? Use Support inside the portal, or contact the Secretariat.')
         . ' We will never ask you for your password by email.</p></td></tr>'
         . '<tr><td style="padding:18px 28px 26px;font:12px Arial,sans-serif;color:#7a857e">&copy; ' . date('Y') . ' ' . $h($site) . '</td></tr></table></body></html>';

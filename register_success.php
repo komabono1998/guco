@@ -25,6 +25,9 @@ require __DIR__ . '/includes/header.php'; ?>
     <p class="rd-mail warn">Your application is saved, but we could not send the confirmation email just now. Please note the details above, and sign in with your email address and the password you chose.</p>
   <?php endif; ?>
   <p><?= $r['payment'] === 'due' ? 'Your payment is still to come: pay through the approved channel and upload your proof under Payments in your portal.' : 'Your proof of payment is waiting for verification.' ?> The Secretariat will check your details and approve your membership.</p>
+  <?php if ($support = support_contact()): ?>
+    <p class="rd-mail ok"><?= e($support[0]) ?> <a href="<?= e($support[1]) ?>" target="_blank" rel="noopener">Chat on WhatsApp</a></p>
+  <?php endif; ?>
   <p class="rd-btns">
     <a class="btn" href="<?= url('member/') ?>">Go to my Member Portal</a>
     <?php if ($r['payment'] === 'due'): ?><a class="btn secondary" href="<?= url('member/payments.php#renew') ?>">Upload payment proof</a><?php endif; ?>
