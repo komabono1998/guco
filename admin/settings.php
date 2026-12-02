@@ -22,6 +22,9 @@ $fields = [
         'bank_details' => ['Bank name, account name and account number', 'textarea'],
         'donation_note' => ['Extra note shown to donors (for example how to use the reference)', 'textarea'],
     ],
+    'Registration notifications' => [
+        'registration_notify_email' => ['Send an email to these addresses for every new registration (separate several with commas; leave blank to switch off)', 'text'],
+    ],
     'Membership' => [
         'applications_open' => ['Accept online membership applications', 'check'],
         'require_payment_proof' => ['Require proof of payment on the membership application form', 'check'],
@@ -34,6 +37,11 @@ $fields = [
 ];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
+    $given = array_filter(array_map('trim', explode(',', (string) ($_POST['registration_notify_email'] ?? ''))));
+    if (count(valid_emails($given)) !== count(array_unique(array_map('strtolower', $given)))) {
+        flash('Check the registration notification addresses: one of them is not a valid email. Nothing was saved.', 'error');
+        redirect('admin/settings.php');
+    }
     $changed = [];
     foreach ($fields as $group) {
         foreach ($group as $k => [$label, $type]) {

@@ -110,6 +110,16 @@ function portal_welcome_mail(array $o): bool
     return portal_mail_send($o['email'], 'Welcome to GUCO: your Member Portal account', $created ? 'Your Member Portal account is ready' : 'Welcome to GUCO', $lead, $sections, ['Open the Member Portal', $login], 'welcome');
 }
 
+/** Tells the Secretariat about a new registration. Addresses are set in Admin > Settings. $facts: [label => value]. */
+function registration_notify_mail(int $userId, array $facts): void
+{
+    foreach (valid_emails(explode(',', setting('registration_notify_email'))) as $to) {
+        portal_mail_send($to, 'New GUCO registration: ' . ($facts['Name'] ?? ''), 'A new registration is waiting for review',
+            'Someone has just registered on the website.', [['title' => 'Applicant', 'facts' => $facts]],
+            ['Review the application', absolute_url('admin/members.php?id=' . $userId)], 'registration-notice');
+    }
+}
+
 /** Email sent when the Secretariat approves a membership. */
 function portal_approved_mail(string $name, string $email, string $membershipId): bool
 {

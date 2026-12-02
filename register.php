@@ -213,6 +213,17 @@ if ($open && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 'Your Membership ID and card are issued when you are approved. We will email you.',
             ],
         ]);
+        // A problem here must not make a saved application look as if it failed.
+        try {
+            registration_notify_mail($uid, array_filter([
+                'Name' => $name, 'Email' => $email, 'Telephone' => trim($_POST['phone'] ?? ''),
+                'GUCO No.' => $claimNow ? $claimNow['guco_no'] . ' (existing member)' : $gucoNo . ' (new)',
+                'Category' => CATEGORY_LABELS[$cat] ?? '', 'Member type' => MEMBER_TYPES[$type] ?? '',
+                'Payment' => $payLater || !($proof || $amount > 0) ? 'Not yet paid' : 'Proof uploaded, waiting for verification',
+            ]));
+        } catch (Throwable $ex) {
+            error_log('Registration notice failed: ' . $ex->getMessage());
+        }
         $_SESSION['reg_success'] = [
             'uid' => $uid, 'name' => $name, 'email' => $email, 'mailed' => $mailed, 'existing' => (bool) $claimNow,
             'guco' => $claimNow ? $claimNow['guco_no'] : $gucoNo, 'member_no' => member_no_label($memberNo),

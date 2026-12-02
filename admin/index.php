@@ -103,6 +103,8 @@ if (current_user()['role'] === 'super_admin') {
     $add('settings', count(migrations_pending(db())), 'Database updates waiting', 'Apply them so new features work', 'database.php');
 }
 
+$add('settings', setting('registration_notify_email') === '' ? 1 : 0, 'No address for registration notices', 'Add the email that should be told about new registrations', 'settings.php', false);
+
 // ---- Charts ----
 $regSeries = can('members') ? $series("SELECT DATE_FORMAT(created_at, '%Y-%m') ym, COUNT(*) FROM users WHERE role = 'member' AND created_at >= DATE_SUB(CURDATE(), INTERVAL 6 MONTH) GROUP BY ym") : [];
 $paySeries = can('payments') ? $series("SELECT DATE_FORMAT(verified_at, '%Y-%m') ym, SUM(amount) FROM member_payments WHERE status = 'verified' AND verified_at >= DATE_SUB(CURDATE(), INTERVAL 6 MONTH) GROUP BY ym") : [];
