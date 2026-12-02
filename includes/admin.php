@@ -37,7 +37,7 @@ const ADMIN_GROUPS = [
     ],
     'System' => [
         ['Users & roles', 'users.php', 'users', 'shield', null], ['Mail log', 'mail_log.php', 'mail', 'activity', null],
-        ['Audit log', 'audit.php', 'audit', 'clock', null], ['Backup', 'backup.php', 'backup', 'folder', null], ['Help & guide', 'help.php', null, 'help', null],
+        ['Audit log', 'audit.php', 'audit', 'clock', null], ['Backup', 'backup.php', 'backup', 'folder', null], ['Database updates', 'database.php', 'settings', 'refresh', null], ['Help & guide', 'help.php', null, 'help', null],
     ],
 ];
 
@@ -95,6 +95,7 @@ const ADMIN_DESC = [
     'mail_log.php' => 'Sent emails and email test',
     'audit.php' => 'Who did what, and when',
     'backup.php' => 'Download a backup of the data',
+    'database.php' => 'Apply changes after a website update',
     'help.php' => 'Guides for using the admin area',
 ];
 

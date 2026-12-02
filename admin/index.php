@@ -96,6 +96,11 @@ $add('members', $n("SELECT COUNT(*) FROM member_profiles p JOIN users u ON u.id 
 $add('events', $n('SELECT COUNT(*) FROM events WHERE starts_at IS NULL AND is_public = 1'), 'Events still without a date', 'Add dates so countdowns and invitations work', 'events.php', false);
 $add('mail', $n("SELECT COUNT(*) FROM mail_log WHERE status = 'failed' AND created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)"), 'Emails that failed to send (7 days)', 'Check the mail server settings', 'mail_log.php?status=failed', false);
 
+if (current_user()['role'] === 'super_admin') {
+    require_once __DIR__ . '/../includes/migrate.php';
+    $add('settings', count(migrations_pending(db())), 'Database updates waiting', 'Apply them so new features work', 'database.php');
+}
+
 // ---- Charts ----
 $regSeries = can('members') ? $series("SELECT DATE_FORMAT(created_at, '%Y-%m') ym, COUNT(*) FROM users WHERE role = 'member' AND created_at >= DATE_SUB(CURDATE(), INTERVAL 6 MONTH) GROUP BY ym") : [];
 $paySeries = can('payments') ? $series("SELECT DATE_FORMAT(verified_at, '%Y-%m') ym, SUM(amount) FROM member_payments WHERE status = 'verified' AND verified_at >= DATE_SUB(CURDATE(), INTERVAL 6 MONTH) GROUP BY ym") : [];
