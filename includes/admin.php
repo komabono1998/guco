@@ -6,7 +6,7 @@ const ADMIN_GROUPS = [
     'Overview' => [
         ['Dashboard', 'index.php', null, 'grid', null],
         ['Reports & analytics', 'reports.php', 'reports', 'bar-chart', null],
-        ['Report centre', 'report_centre.php', 'reports', 'file', null],
+        ['Report centre', 'report_centre.php', 'report_centre', 'file', null],
         ['Website visitors', 'visitors.php', 'analytics', 'activity', null],
     ],
     'Website content' => [
@@ -23,7 +23,7 @@ const ADMIN_GROUPS = [
     ],
     'Membership' => [
         ['Members', 'members.php', 'members', 'id-card', 'members'], ['Portal accounts', 'portal_accounts.php', 'members', 'user', null], ['Payments', 'payments.php', 'payments', 'credit-card', 'payments'],
-        ['Import / export', 'members_import.php', 'members', 'folder', null], ['Existing members', 'legacy_members.php', 'members', 'users', null], ['Members database', 'member_reports.php', 'members', 'file', null],
+        ['Import / export', 'members_import.php', 'members', 'folder', null], ['Existing members', 'legacy_members.php', 'members', 'users', null], ['Members database', 'member_reports.php', 'member_lists', 'file', null],
     ],
     'Giving and careers' => [
         ['Donations', 'donations.php', 'donations', 'heart', 'donations'], ['Campaigns', 'campaigns.php', 'donations', 'target', null],

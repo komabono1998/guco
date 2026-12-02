@@ -18,28 +18,28 @@ function rc_catalogue(): array
         $held = [];
         foreach (voter_registers() as $r) {
             $held[$r['year']][$r['kind']] = true;
-            $list['register-' . $r['id']] = ['Voters registers', $r['title'], $r['entries'] . ' names, as at ' . fmt_date($r['as_at'], 'j F Y'), 'members'];
+            $list['register-' . $r['id']] = ['Voters registers', $r['title'], $r['entries'] . ' names, as at ' . fmt_date($r['as_at'], 'j F Y'), 'member_lists'];
         }
         $year = (int) date('Y');
         if (empty($held[$year]['voters'])) {
-            $list['register-current'] = ['Voters registers', 'Voters register ' . $year . ' (provisional)', 'Drawn from the records as they are today', 'members'];
+            $list['register-current'] = ['Voters registers', 'Voters register ' . $year . ' (provisional)', 'Drawn from the records as they are today', 'member_lists'];
         }
     }
     return $list + [
-        'alumni' => ['Membership databases', 'General alumni database', 'All alumni, including staff who are alumni', 'members'],
-        'staff' => ['Membership databases', 'Staff database', 'All staff members, including alumni who are staff', 'members'],
-        'everyone' => ['Membership databases', 'Complete members database', 'The register of existing members and every portal member', 'members'],
-        'approved' => ['Membership by status', 'Approved members', 'Applications that have been approved', 'members'],
-        'pending' => ['Membership by status', 'Pending applications', 'Waiting for review', 'members'],
-        'rejected' => ['Membership by status', 'Rejected applications', 'Applications that were not approved', 'members'],
-        'subscribed' => ['Membership by status', 'Subscribed members', 'Active subscriptions and people on a subscribed list', 'members'],
-        'arrears' => ['Membership by status', 'Unpaid and in arrears', 'Portal members whose subscription is not active', 'members'],
-        'no_account' => ['Membership by status', 'Not yet on the portal', 'On the register of existing members, no account', 'members'],
-        'disputed' => ['Membership by status', 'Numbers to be confirmed', 'Register entries the Secretariat needs to settle', 'members'],
-        'portal' => ['Membership by status', 'Portal accounts', 'Members who can sign in', 'members'],
-        'summary' => ['Summaries', 'Membership statistics', 'Totals by type, sex, faculty, series, chapter and status', 'members'],
-        'payments' => ['Money', 'Membership payments', 'Registration and renewal payments with totals', 'payments'],
-        'donations' => ['Money', 'Donations', 'Gifts received and awaiting verification', 'donations'],
+        'alumni' => ['Membership databases', 'General alumni database', 'All alumni, including staff who are alumni', 'member_lists'],
+        'staff' => ['Membership databases', 'Staff database', 'All staff members, including alumni who are staff', 'member_lists'],
+        'everyone' => ['Membership databases', 'Complete members database', 'The register of existing members and every portal member', 'member_lists'],
+        'approved' => ['Membership by status', 'Approved members', 'Applications that have been approved', 'member_lists'],
+        'pending' => ['Membership by status', 'Pending applications', 'Waiting for review', 'member_lists'],
+        'rejected' => ['Membership by status', 'Rejected applications', 'Applications that were not approved', 'member_lists'],
+        'subscribed' => ['Membership by status', 'Subscribed members', 'Active subscriptions and people on a subscribed list', 'dues_lists'],
+        'arrears' => ['Membership by status', 'Unpaid and in arrears', 'Portal members whose subscription is not active', 'dues_lists'],
+        'no_account' => ['Membership by status', 'Not yet on the portal', 'On the register of existing members, no account', 'member_lists'],
+        'disputed' => ['Membership by status', 'Numbers to be confirmed', 'Register entries the Secretariat needs to settle', 'member_lists'],
+        'portal' => ['Membership by status', 'Portal accounts', 'Members who can sign in', 'member_lists'],
+        'summary' => ['Summaries', 'Membership statistics', 'Totals by type, sex, faculty, series, chapter and status', 'dues_lists'],
+        'payments' => ['Money', 'Membership payments', 'Registration and renewal payments with totals', 'finance_reports'],
+        'donations' => ['Money', 'Donations', 'Gifts received and awaiting verification', 'finance_reports'],
         'events' => ['Activity', 'Event registrations', 'Who registered and who was checked in', 'events'],
         'chapters' => ['Activity', 'Chapter members', 'Members and join requests by chapter', 'chapters'],
         'subscribers' => ['Activity', 'Newsletter subscribers', 'Email addresses signed up for news', 'subscribers'],

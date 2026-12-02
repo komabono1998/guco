@@ -52,7 +52,9 @@ $permNames = [
     'newsletters' => 'Newsletters', 'events' => 'Events', 'chapters' => 'Chapters', 'chapters_all' => 'All chapters', 'leaders' => 'Leadership', 'programmes' => 'Programmes',
     'awards' => 'Awards', 'resources' => 'Reports & documents', 'gallery' => 'Gallery', 'campus' => 'Campus', 'partners' => 'Partners', 'messages' => 'Messages',
     'subscribers' => 'Subscribers', 'settings' => 'Settings', 'branding' => 'Branding', 'users' => 'Users & roles', 'audit' => 'Audit log', 'mail' => 'Mail log',
-    'projects' => 'Projects', 'reports' => 'Reports',
+    'projects' => 'Projects', 'reports' => 'Reports & analytics', 'report_centre' => 'Report centre', 'member_lists' => 'Member lists (view and export)',
+    'dues_lists' => 'Paid-up and arrears lists', 'finance_reports' => 'Payment and donation reports', 'donations' => 'Donations', 'careers' => 'Careers',
+    'mentorship' => 'Mentorship', 'halloffame' => 'Hall of Fame', 'checkin' => 'Event check-in', 'analytics' => 'Website visitors', 'backup' => 'Backup',
 ];
 admin_header('Help & guide', 'How to do the common jobs, and what each role can do');
 ?>

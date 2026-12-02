@@ -26,7 +26,7 @@ admin_header('Payments');
   <tr><th>Member</th><th>Purpose</th><th>Method / reference</th><th>Amount (UGX)</th><th>Proof</th><th>Status</th><th>Decision</th></tr>
   <?php foreach ($rows as $x): ?>
   <tr>
-    <td><a href="<?= url('admin/members.php?id=' . (int) $x['user_id']) ?>"><?= e($x['full_name']) ?></a><br><span class="meta"><?= e(member_no_label($x['member_no'])) ?> &middot; <?= e(CATEGORY_LABELS[$x['category']] ?? '') ?></span></td>
+    <td><?php if (can('members')): ?><a href="<?= url('admin/members.php?id=' . (int) $x['user_id']) ?>"><?= e($x['full_name']) ?></a><?php else: ?><?= e($x['full_name']) ?><?php endif; ?><br><span class="meta"><?= e(member_no_label($x['member_no'])) ?> &middot; <?= e(CATEGORY_LABELS[$x['category']] ?? '') ?></span></td>
     <td><?= e(ucfirst($x['purpose'])) ?><br><span class="meta"><?= e(fmt_date($x['paid_on'] ?: $x['created_at'])) ?></span></td>
     <td><?= e($x['method']) ?><br><span class="meta"><?= e($x['reference']) ?></span></td>
     <td><?= e(number_format((float) $x['amount'])) ?></td>

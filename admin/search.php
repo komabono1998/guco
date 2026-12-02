@@ -24,7 +24,7 @@ if (mb_strlen($term) >= 2) {
         [$like, $like, $like, $like, $no], fn($r) => [$r['full_name'], $r['email'] . ' · ' . ($r['membership_id'] ?: 'no ID yet') . ' · ' . $r['status'], 'members.php?id=' . $r['id']]);
     $add('payments', 'Payments', 'credit-card',
         'SELECT m.id, m.reference, m.amount, m.status, u.full_name, u.id uid FROM member_payments m JOIN users u ON u.id = m.user_id WHERE m.reference LIKE ? OR u.full_name LIKE ? ORDER BY m.created_at DESC',
-        [$like, $like], fn($r) => [$r['full_name'] . ' · ' . $r['reference'], 'UGX ' . number_format((float) $r['amount']) . ' · ' . $r['status'], 'members.php?id=' . $r['uid']]);
+        [$like, $like], fn($r) => [$r['full_name'] . ' · ' . $r['reference'], 'UGX ' . number_format((float) $r['amount']) . ' · ' . $r['status'], can('members') ? 'members.php?id=' . $r['uid'] : 'payments.php?all=1']);
     $add('news', 'News', 'newspaper', 'SELECT id, title, status, category FROM news WHERE title LIKE ? OR summary LIKE ? ORDER BY created_at DESC',
         [$like, $like], fn($r) => [$r['title'], $r['category'] . ' · ' . $r['status'], 'news.php?id=' . $r['id']]);
     $add('newsletters', 'Newsletters', 'mail', 'SELECT id, title, issue_label, status FROM newsletters WHERE title LIKE ? OR issue_label LIKE ? ORDER BY created_at DESC',

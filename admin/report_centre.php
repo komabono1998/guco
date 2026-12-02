@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/admin.php';
 require_once __DIR__ . '/../includes/report_centre.php';
-$admin = require_perm('reports');
+$admin = require_perm('report_centre');
 
 $catalogue = rc_can(rc_catalogue());
 $key = (string) ($_GET['r'] ?? '');
@@ -27,9 +27,9 @@ admin_header($report ? $report['title'] : 'Report centre', $report ? $catalogue[
 
 if (!$report): ?>
   <?php if (!voter_ready()): ?><p class="flash error">The voters registers need a database update first. <a href="database.php">Open Database updates</a>.</p><?php endif; ?>
-  <?php if (can('members')): ?>
+  <?php if (can('member_lists')): ?>
   <p class="row-actions">
-    <a class="btn" href="voter_registers.php">Load or save a voters register</a>
+    <?php if (can('members')): ?><a class="btn" href="voter_registers.php">Load or save a voters register</a><?php endif; ?>
     <a class="btn secondary" href="member_reports.php">Build a custom members report</a>
   </p>
   <?php endif;

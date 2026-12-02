@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/admin.php';
-$admin = require_perm('members');
+$admin = require_perm('member_lists');
 
 $all = member_report_all();
 [$rows, $desc] = member_report_filter($all, $_GET);

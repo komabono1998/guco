@@ -56,6 +56,10 @@ if (can('members')) {
     $kpis[] = ['members.php', 'Approved members', $num($total), $delta($applied, $appliedPrev), 'users', ''];
     $kpis[] = ['members.php?card=active', 'Active membership cards', $num($n("SELECT COUNT(*) FROM member_profiles WHERE card_status = 'active'")), $num($n("SELECT COUNT(*) FROM member_profiles WHERE card_status = 'revoked'")) . ' revoked', 'id-card', 'blue'];
 }
+if (!can('members') && can('member_lists')) {
+    $kpis[] = ['report_centre.php?r=approved', 'Approved members', $num($n("SELECT COUNT(*) FROM users WHERE role = 'member' AND status = 'approved'")), 'View and export the list', 'users', ''];
+    $kpis[] = ['report_centre.php?r=pending', 'Pending applications', $num($n("SELECT COUNT(*) FROM users WHERE role = 'member' AND status = 'pending'")), 'Decided by the General Secretary', 'user-plus', ''];
+}
 if (can('payments')) {
     $rev = (float) q("SELECT COALESCE(SUM(amount),0) FROM member_payments WHERE status = 'verified' AND verified_at >= ?", [$monthStart])->fetchColumn();
     $revAll = (float) db()->query("SELECT COALESCE(SUM(amount),0) FROM member_payments WHERE status = 'verified'")->fetchColumn();
