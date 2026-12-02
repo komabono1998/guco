@@ -6,6 +6,7 @@ const ADMIN_GROUPS = [
     'Overview' => [
         ['Dashboard', 'index.php', null, 'grid', null],
         ['Reports & analytics', 'reports.php', 'reports', 'bar-chart', null],
+        ['Report centre', 'report_centre.php', 'reports', 'file', null],
         ['Website visitors', 'visitors.php', 'analytics', 'activity', null],
     ],
     'Website content' => [
@@ -58,6 +59,7 @@ const ADMIN_DESC = [
     'index.php' => 'Overview of the whole site',
     'reports.php' => 'Membership, payment and activity reports',
     'visitors.php' => 'Visitors, countries and most-read pages',
+    'report_centre.php' => 'Voters registers and exports on headed paper',
     'content.php' => 'Edit the wording on public pages',
     'pages.php' => 'Create and edit extra pages',
     'menu.php' => 'Change the website navigation menu',

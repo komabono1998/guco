@@ -12,8 +12,8 @@ $head = array_map(fn($c) => REPORT_COLUMNS[$c], $cols);
 $format = $_GET['export'] ?? '';
 if (in_array($format, ['csv', 'xlsx', 'docx', 'pdf'], true)) {
     audit('export_members_report', strtoupper($format) . ', ' . count($rows) . ' records' . ($desc ? ' (' . implode('; ', $desc) . ')' : ''));
-    $subtitle = count($rows) . ' member' . (count($rows) === 1 ? '' : 's') . ' · ' . ($desc ? implode(' · ', $desc) : 'All members') . ' · Generated ' . date('j F Y, H:i') . ' by ' . $admin['full_name'];
-    member_report_send($format, 'GUCO members report', $head, member_report_table($rows, $cols), $subtitle);
+    $subtitle = count($rows) . ' member' . (count($rows) === 1 ? '' : 's') . ' · ' . ($desc ? implode(' · ', $desc) : 'All members');
+    member_report_send($format, 'Members database report', $head, member_report_table($rows, $cols), $subtitle, ['by' => $admin['full_name']]);
 }
 
 $uniq = function (string $key) use ($all) {

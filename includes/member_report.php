@@ -74,6 +74,7 @@ function member_report_row(array $r, bool $onRegister): array
         'portal' => $hasPortal ? 'Yes' : 'No', 'email' => $r['email'] ?? '', 'phone' => ($r['pphone'] ?? '') ?: ($r['lphone'] ?? ''),
         'chapter' => $r['chapter'] ?? '', 'employment' => isset($r['employment_status']) && $r['employment_status'] ? (EMPLOYMENT_LABELS[$r['employment_status']] ?? '') : '',
         'employer' => $r['employer'] ?? '', 'profession' => $r['profession'] ?? '', 'country' => $r['country'] ?? '', 'source' => $r['source'] ?? '',
+        'on_register' => $onRegister, 'register_status' => $r['lstatus'] ?? '',
     ];
 }
 
@@ -170,95 +171,176 @@ function mr_col(int $i): string
     return $s;
 }
 
-function member_report_xlsx(string $title, array $head, array $rows, string $subtitle): string
+/* ---------- headed paper, shared by the PDF, Word and Excel exports ---------- */
+const LETTER_ORG = 'GULU UNIVERSITY CONVOCATION (GUCO)';
+const LETTER_TAGLINE = 'Community Transformation Actualized';
+const LETTER_ADDRESS = 'Gulu University, P.O. Box 166, Laroo Road, Gulu City, Uganda';
+const LETTER_CONTACT = ['www.guconvocation.com', 'guco@gu.ac.ug', 'Tel: +256 772 959 140'];
+const LETTER_LOGO = __DIR__ . '/../assets/img/logo-print.jpg';
+const LETTER_LOGO_FAINT = __DIR__ . '/../assets/img/logo-watermark.jpg'; // the same logo already faded, as not every viewer fades images
+const LETTER_WATERMARK = 'GUCO CONFIDENTIAL';
+
+/** The line printed in every footer: when the report was made, by whom, and its reference number. */
+function report_stamp(array $opts): string
+{
+    return 'Generated ' . date('j F Y \a\t H:i') . (!empty($opts['by']) ? ' by ' . $opts['by'] : '')
+        . (!empty($opts['ref']) ? ' | Ref: ' . $opts['ref'] : '') . ' | Confidential: contains personal data';
+}
+
+/** Relative column widths from the longest text in each column. */
+function report_widths(array $head, array $rows): array
+{
+    $max = array_fill(0, count($head), 0);
+    foreach (array_merge([$head], array_slice($rows, 0, 400)) as $n => $r) {
+        foreach (array_values($r) as $i => $v) {
+            // A heading may wrap onto two lines, so only its longest word has to fit.
+            $len = $n === 0 ? max(array_map('mb_strlen', preg_split('/\s+/u', (string) $v) ?: [''])) : mb_strlen((string) $v);
+            $max[$i] = max($max[$i], min($len, 42));
+        }
+    }
+    return array_map(fn($m) => max(4, $m), $max);
+}
+
+function member_report_xlsx(string $title, array $head, array $rows, string $subtitle, array $opts = []): string
 {
     $cells = function (array $row, int $r, int $style) {
         $x = '';
-        foreach ($row as $i => $v) {
+        foreach (array_values($row) as $i => $v) {
             $x .= '<c r="' . mr_col($i) . $r . '" t="inlineStr"' . ($style ? ' s="' . $style . '"' : '') . '><is><t xml:space="preserve">' . mr_x((string) $v) . '</t></is></c>';
         }
         return '<row r="' . $r . '">' . $x . '</row>';
     };
-    $sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="3" topLeftCell="A4" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>';
-    foreach ($head as $i => $h) {
-        $w = max(10, min(46, mb_strlen($h) + 4));
-        foreach (array_slice($rows, 0, 200) as $r) {
-            $w = max($w, min(46, mb_strlen((string) $r[$i]) + 3));
-        }
-        $sheet .= '<col min="' . ($i + 1) . '" max="' . ($i + 1) . '" width="' . $w . '" customWidth="1"/>';
+    $top = [[LETTER_ORG, 2], [LETTER_ADDRESS . ' | ' . implode(' | ', LETTER_CONTACT), 3], [$title, 2], [$subtitle, 3], [report_stamp($opts), 3]];
+    $headRow = count($top) + 1;
+    $sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"><pane ySplit="' . $headRow . '" topLeftCell="A' . ($headRow + 1) . '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>';
+    foreach (report_widths($head, $rows) as $i => $w) {
+        $sheet .= '<col min="' . ($i + 1) . '" max="' . ($i + 1) . '" width="' . max(7, min(46, $w + 3)) . '" customWidth="1"/>';
     }
-    $sheet .= '</cols><sheetData>' . $cells([$title], 1, 2) . $cells([$subtitle], 2, 0) . $cells($head, 3, 1);
-    foreach ($rows as $n => $r) {
-        $sheet .= $cells($r, $n + 4, 0);
+    $sheet .= '</cols><sheetData>';
+    foreach ($top as $n => [$text, $style]) {
+        $sheet .= $cells([$text], $n + 1, $style);
     }
-    $sheet .= '</sheetData><autoFilter ref="A3:' . mr_col(count($head) - 1) . (count($rows) + 3) . '"/></worksheet>';
-    $styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="14"/><color rgb="FF14532D"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF14532D"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>';
+    $sheet .= $cells($head, $headRow, 1);
+    foreach (array_values($rows) as $n => $r) {
+        $sheet .= $cells($r, $headRow + 1 + $n, 4);
+    }
+    $sheet .= '</sheetData><autoFilter ref="A' . $headRow . ':' . mr_col(count($head) - 1) . (count($rows) + $headRow) . '"/>'
+        . '<printOptions horizontalCentered="1"/><pageMargins left="0.3" right="0.3" top="0.7" bottom="0.7" header="0.3" footer="0.3"/>'
+        . '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>'
+        . '<headerFooter><oddHeader>' . mr_x('&L&B' . LETTER_ORG . '&R' . LETTER_WATERMARK) . '</oddHeader><oddFooter>' . mr_x('&L&8' . str_replace('&', '&&', report_stamp($opts)) . '&R&8Page &P of &N') . '</oddFooter></headerFooter></worksheet>';
+    $styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="14"/><color rgb="FF14532D"/><name val="Calibri"/></font><font><sz val="9"/><color rgb="FF555555"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF14532D"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs></styleSheet>';
     return mr_zip([
         '[Content_Types].xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
         '_rels/.rels' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
-        'xl/workbook.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Members" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        'xl/workbook.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Report" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">Report!$' . $headRow . ':$' . $headRow . '</definedName></definedNames></workbook>',
         'xl/_rels/workbook.xml.rels' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
         'xl/worksheets/sheet1.xml' => $sheet,
         'xl/styles.xml' => $styles,
     ]);
 }
 
-function member_report_docx(string $title, array $head, array $rows, string $subtitle): string
+function member_report_docx(string $title, array $head, array $rows, string $subtitle, array $opts = []): string
 {
     $n = max(1, count($head));
-    $total = 14400; // usable width in twentieths of a point on landscape A4 with narrow margins
-    $w = (int) floor($total / $n);
-    $cell = function (string $text, bool $header) use ($w) {
+    $total = 15398; // usable width in twentieths of a point: landscape A4 with 12.7 mm margins
+    $rel = report_widths($head, $rows);
+    $sum = array_sum($rel);
+    $w = array_map(fn($x) => (int) floor($total * $x / $sum), $rel);
+    $run = function (string $text, int $size, string $color = '1A1A1A', bool $bold = false) {
+        return '<w:r><w:rPr>' . ($bold ? '<w:b/>' : '') . '<w:color w:val="' . $color . '"/><w:sz w:val="' . $size . '"/></w:rPr><w:t xml:space="preserve">' . mr_x($text) . '</w:t></w:r>';
+    };
+    $para = fn(string $runs, string $extra = '') => '<w:p><w:pPr>' . $extra . '<w:spacing w:before="0" w:after="20"/></w:pPr>' . $runs . '</w:p>';
+    $cell = function (string $text, bool $header, int $width) use ($run, $para) {
         $fill = $header ? '<w:shd w:val="clear" w:color="auto" w:fill="14532D"/>' : '';
-        $run = '<w:r><w:rPr>' . ($header ? '<w:b/><w:color w:val="FFFFFF"/>' : '') . '<w:sz w:val="16"/></w:rPr><w:t xml:space="preserve">' . mr_x($text) . '</w:t></w:r>';
-        return '<w:tc><w:tcPr><w:tcW w:w="' . $w . '" w:type="dxa"/>' . $fill . '</w:tcPr><w:p><w:pPr><w:spacing w:before="20" w:after="20"/></w:pPr>' . $run . '</w:p></w:tc>';
+        return '<w:tc><w:tcPr><w:tcW w:w="' . $width . '" w:type="dxa"/>' . $fill . '</w:tcPr>' . $para($run($text, 15, $header ? 'FFFFFF' : '1A1A1A', $header)) . '</w:tc>';
     };
-    $tr = function (array $r, bool $header) use ($cell) {
-        return '<w:tr>' . ($header ? '<w:trPr><w:tblHeader/></w:trPr>' : '') . implode('', array_map(fn($v) => $cell((string) $v, $header), $r)) . '</w:tr>';
+    $tr = function (array $r, bool $header) use ($cell, $w) {
+        $x = '';
+        foreach (array_values($r) as $i => $v) {
+            $x .= $cell((string) $v, $header, $w[$i]);
+        }
+        return '<w:tr><w:trPr><w:cantSplit/>' . ($header ? '<w:tblHeader/>' : '') . '</w:trPr>' . $x . '</w:tr>';
     };
-    $body = '<w:p><w:r><w:rPr><w:b/><w:color w:val="14532D"/><w:sz w:val="32"/></w:rPr><w:t>' . mr_x($title) . '</w:t></w:r></w:p>'
-        . '<w:p><w:r><w:rPr><w:color w:val="555555"/><w:sz w:val="18"/></w:rPr><w:t xml:space="preserve">' . mr_x($subtitle) . '</w:t></w:r></w:p>'
-        . '<w:tbl><w:tblPr><w:tblW w:w="' . ($w * $n) . '" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="4" w:color="BBBBBB"/><w:left w:val="single" w:sz="4" w:color="BBBBBB"/><w:bottom w:val="single" w:sz="4" w:color="BBBBBB"/><w:right w:val="single" w:sz="4" w:color="BBBBBB"/><w:insideH w:val="single" w:sz="4" w:color="DDDDDD"/><w:insideV w:val="single" w:sz="4" w:color="DDDDDD"/></w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>'
-        . str_repeat('<w:gridCol w:w="' . $w . '"/>', $n) . '</w:tblGrid>' . $tr($head, true);
+    $body = $para($run($title, 28, '14532D', true)) . $para($run($subtitle, 17, '555555'))
+        . '<w:tbl><w:tblPr><w:tblW w:w="' . array_sum($w) . '" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="4" w:color="BBBBBB"/><w:left w:val="single" w:sz="4" w:color="BBBBBB"/><w:bottom w:val="single" w:sz="4" w:color="BBBBBB"/><w:right w:val="single" w:sz="4" w:color="BBBBBB"/><w:insideH w:val="single" w:sz="4" w:color="DDDDDD"/><w:insideV w:val="single" w:sz="4" w:color="DDDDDD"/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="60" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>'
+        . implode('', array_map(fn($x) => '<w:gridCol w:w="' . $x . '"/>', $w)) . '</w:tblGrid>' . $tr($head, true);
     foreach ($rows as $r) {
         $body .= $tr($r, false);
     }
-    $body .= '</w:tbl><w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="400" w:footer="400" w:gutter="0"/></w:sectPr>';
-    return mr_zip([
-        '[Content_Types].xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
-        '_rels/.rels' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
-        'word/document.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' . $body . '</w:body></w:document>',
-    ]);
+    $body .= '</w:tbl>';
+    if (!$rows) {
+        $body .= $para($run('No records match these filters.', 18));
+    }
+    if (!empty($opts['signoff'])) {
+        $body .= $para('') . $para($run('Certified by (General Secretary): ______________________    Signature: ______________    Date: ____________', 18), '<w:keepNext/>')
+            . $para('') . $para($run('Returning Officer: ____________________________________    Signature: ______________    Date: ____________', 18));
+    }
+    $body .= '<w:sectPr><w:headerReference w:type="default" r:id="rIdH"/><w:footerReference w:type="default" r:id="rIdF"/><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="1900" w:right="720" w:bottom="900" w:left="720" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr>';
+
+    $ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"';
+    $logo = is_file(LETTER_LOGO) ? (string) file_get_contents(LETTER_LOGO) : '';
+    $img = $logo === '' ? '' : '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="720000" cy="720000"/><wp:docPr id="1" name="GUCO logo"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="logo.jpg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="720000" cy="720000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
+    $mark = '<w:r><w:pict><v:shapetype id="_x0000_t136" coordsize="21600,21600" o:spt="136" adj="10800" path="m@7,l@8,m@5,21600l@6,21600e"><v:path textpathok="t"/><v:textpath on="t" fitshape="t"/></v:shapetype>'
+        . '<v:shape id="PowerPlusWaterMarkObject1" type="#_x0000_t136" style="position:absolute;margin-left:0;margin-top:0;width:560pt;height:80pt;rotation:330;z-index:-251654144;mso-position-horizontal:center;mso-position-horizontal-relative:margin;mso-position-vertical:center;mso-position-vertical-relative:margin" fillcolor="#14532d" stroked="f"><v:fill opacity=".09"/><v:textpath style="font-family:&quot;Arial&quot;;font-size:1pt;font-weight:bold" string="' . mr_x(LETTER_WATERMARK) . '"/></v:shape></w:pict></w:r>';
+    $hcell = fn(int $width, string $content) => '<w:tc><w:tcPr><w:tcW w:w="' . $width . '" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>' . $content . '</w:tc>';
+    $header = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ' . $ns . '>'
+        . '<w:tbl><w:tblPr><w:tblW w:w="' . $total . '" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders><w:bottom w:val="single" w:sz="18" w:color="14532D"/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="1350"/><w:gridCol w:w="10500"/><w:gridCol w:w="3548"/></w:tblGrid><w:tr>'
+        . $hcell(1350, $para($img))
+        . $hcell(10500, $para($run(LETTER_ORG, 30, '14532D', true)) . $para($run(LETTER_TAGLINE, 17, 'B7791F', true)) . $para($run(LETTER_ADDRESS, 16, '444444')))
+        . $hcell(3548, implode('', array_map(fn($c) => $para($run($c, 16, '444444'), '<w:jc w:val="right"/>'), LETTER_CONTACT)))
+        . '</w:tr></w:tbl>' . $para($mark, '<w:pBdr><w:top w:val="single" w:sz="12" w:space="1" w:color="F2B807"/></w:pBdr>') . '</w:hdr>';
+    $field = fn(string $f) => '<w:fldSimple w:instr=" ' . $f . ' ">' . $run('1', 15, '555555') . '</w:fldSimple>';
+    $footer = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ' . $ns . '>'
+        . $para($run(LETTER_ORG . ' | ' . LETTER_ADDRESS . ' | ' . LETTER_CONTACT[0], 15, '14532D', true), '<w:pBdr><w:top w:val="single" w:sz="12" w:space="4" w:color="F2B807"/></w:pBdr><w:jc w:val="center"/>')
+        . $para($run(report_stamp($opts) . ' | Page ', 15, '555555') . $field('PAGE') . $run(' of ', 15, '555555') . $field('NUMPAGES'), '<w:jc w:val="center"/>') . '</w:ftr>';
+
+    $rel = fn(array $items) => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        . implode('', array_map(fn($i) => '<Relationship Id="' . $i[0] . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/' . $i[1] . '" Target="' . $i[2] . '"/>', $items)) . '</Relationships>';
+    $type = fn(string $part, string $kind) => '<Override PartName="/word/' . $part . '.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.' . $kind . '+xml"/>';
+    $files = [
+        '[Content_Types].xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/>' . $type('document', 'document.main') . $type('header1', 'header') . $type('footer1', 'footer') . '</Types>',
+        '_rels/.rels' => $rel([['rId1', 'officeDocument', 'word/document.xml']]),
+        'word/document.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ' . $ns . '><w:body>' . $body . '</w:body></w:document>',
+        'word/_rels/document.xml.rels' => $rel([['rIdH', 'header', 'header1.xml'], ['rIdF', 'footer', 'footer1.xml']]),
+        'word/header1.xml' => $header,
+        'word/footer1.xml' => $footer,
+    ];
+    if ($logo !== '') {
+        $files['word/_rels/header1.xml.rels'] = $rel([['rIdImg', 'image', 'media/logo.jpg']]);
+        $files['word/media/logo.jpg'] = $logo;
+    }
+    return mr_zip($files);
 }
 
-/* ---------- a small PDF writer: A4 landscape table with wrapped cells ---------- */
-function member_report_pdf(string $title, array $head, array $rows, string $subtitle): string
+/* ---------- a small PDF writer: A4 landscape headed paper, watermark, footer and a table with wrapped cells ---------- */
+function member_report_pdf(string $title, array $head, array $rows, string $subtitle, array $opts = []): string
 {
-    $W = 842.0; $H = 595.0; $mx = 28.0; $top = 62.0; $bottom = 34.0; $fs = 7.5; $lh = 9.5; $pad = 3.0;
+    $W = 842.0; $H = 595.0; $mx = 28.0; $top = 132.0; $bottom = 48.0; $fs = 7.5; $lh = 9.5; $pad = 3.0;
     $enc = fn($s) => (string) iconv('UTF-8', 'Windows-1252//TRANSLIT//IGNORE', $s);
     $esc = fn($s) => str_replace(['\\', '(', ')', "\r", "\n"], ['\\\\', '\\(', '\\)', ' ', ' '], $enc($s));
-    $cw = 0.5 * $fs; // average character width
+    $cw = 0.54 * $fs; // average character width
+    $text = fn(float $x, float $y, string $s, float $size, string $rgb = '0.1 0.1 0.1', bool $bold = false) =>
+        sprintf("%s rg BT /F%d %.1f Tf 1 0 0 1 %.2f %.2f Tm (%s) Tj ET\n", $rgb, $bold ? 2 : 1, $size, $x, $y, $esc($s));
+    $green = '0.078 0.325 0.176';
+    $grey = '0.3 0.3 0.3';
     $n = count($head);
-    $max = array_fill(0, $n, 0);
-    foreach (array_merge([$head], array_slice($rows, 0, 300)) as $r) {
-        foreach ($r as $i => $v) {
-            $max[$i] = max($max[$i], min(mb_strlen((string) $v), 42));
-        }
-    }
     $avail = $W - 2 * $mx;
-    $want = array_map(fn($m) => max(6, $m) * $cw + 2 * $pad, $max);
-    $scale = $avail / array_sum($want);
+    $want = array_map(fn($m) => $m * $cw + 2 * $pad, report_widths($head, $rows));
+    $scale = min(1.6, $avail / array_sum($want));
     $cols = array_map(fn($w) => $w * $scale, $want);
-    $wrap = function (string $text, float $width) use ($cw, $pad) {
-        $per = max(3, (int) floor(($width - 2 * $pad) / $cw));
+    if (array_sum($cols) < $avail) {
+        $cols = array_map(fn($w) => $w * $avail / array_sum($cols), $cols);
+    }
+    $wrap = function (string $value, float $width) use ($cw, $pad) {
+        $per = max(3, (int) floor(($width - 2 * $pad) / $cw + 0.01));
         $lines = [];
-        foreach (preg_split('/\s+/u', trim($text)) ?: [''] as $word) {
+        foreach (preg_split('/\s+/u', trim($value)) ?: [''] as $word) {
             while (mb_strlen($word) > $per) {
                 $lines[] = mb_substr($word, 0, $per);
                 $word = mb_substr($word, $per);
             }
             $last = count($lines) - 1;
-            if ($last >= 0 && mb_strlen($lines[$last]) + 1 + mb_strlen($word) <= $per && !str_ends_with($lines[$last], "\0")) {
+            if ($last >= 0 && mb_strlen($lines[$last]) + 1 + mb_strlen($word) <= $per) {
                 $lines[$last] .= ' ' . $word;
             } else {
                 $lines[] = $word;
@@ -266,24 +348,25 @@ function member_report_pdf(string $title, array $head, array $rows, string $subt
         }
         return array_slice($lines ?: [''], 0, 4);
     };
+    $rowHeight = function (array $r) use ($cols, $wrap, $lh, $pad) {
+        $lines = 1;
+        foreach (array_values($r) as $i => $v) {
+            $lines = max($lines, count($wrap((string) $v, $cols[$i])));
+        }
+        return $lines * $lh + 2 * $pad - 1;
+    };
     $pages = [];
     $cur = '';
     $y = $H - $top;
-    $drawRow = function (array $r, bool $header, float &$y) use (&$cur, $cols, $wrap, $esc, $fs, $lh, $pad, $mx) {
-        $cells = [];
-        $lines = 1;
-        foreach ($r as $i => $v) {
-            $cells[$i] = $wrap((string) $v, $cols[$i]);
-            $lines = max($lines, count($cells[$i]));
-        }
-        $h = $lines * $lh + 2 * $pad - 1;
+    $drawRow = function (array $r, bool $header) use (&$cur, &$y, $cols, $wrap, $rowHeight, $esc, $fs, $lh, $pad, $mx, $green) {
+        $h = $rowHeight($r);
         if ($header) {
-            $cur .= sprintf("0.078 0.325 0.176 rg %.2f %.2f %.2f %.2f re f\n", $mx, $y - $h, array_sum($cols), $h);
+            $cur .= sprintf("%s rg %.2f %.2f %.2f %.2f re f\n", $green, $mx, $y - $h, array_sum($cols), $h);
         }
         $x = $mx;
-        foreach ($cells as $i => $ls) {
+        foreach (array_values($r) as $i => $v) {
             $cur .= $header ? "1 1 1 rg\nBT /F2 $fs Tf " : "0.1 0.1 0.1 rg\nBT /F1 $fs Tf ";
-            foreach ($ls as $k => $line) {
+            foreach ($wrap((string) $v, $cols[$i]) as $k => $line) {
                 $cur .= sprintf("1 0 0 1 %.2f %.2f Tm (%s) Tj ", $x + $pad, $y - $pad - $lh * ($k + 1) + 2.5, $esc($line));
             }
             $cur .= "ET\n";
@@ -291,52 +374,93 @@ function member_report_pdf(string $title, array $head, array $rows, string $subt
         }
         $y -= $h;
         $cur .= sprintf("0.82 0.86 0.83 RG 0.4 w %.2f %.2f m %.2f %.2f l S\n", $mx, $y, $mx + array_sum($cols), $y);
-        return $h;
     };
     $newPage = function () use (&$pages, &$cur, &$y, $H, $top, $head, $drawRow) {
-        if ($cur !== '') $pages[] = $cur;
+        if ($cur !== '') {
+            $pages[] = $cur;
+        }
         $cur = '';
         $y = $H - $top;
-        $drawRow($head, true, $y);
+        $drawRow($head, true);
     };
     $newPage();
     foreach ($rows as $r) {
-        $est = 1;
-        foreach ($r as $i => $v) {
-            $est = max($est, count($wrap((string) $v, $cols[$i])));
-        }
-        if ($y - ($est * $lh + 5) < $bottom) {
+        if ($y - $rowHeight($r) < $bottom) {
             $newPage();
         }
-        $drawRow($r, false, $y);
+        $drawRow($r, false);
     }
     if (!$rows) {
-        $cur .= "BT /F1 9 Tf 1 0 0 1 $mx " . ($y - 18) . " Tm (" . $esc('No members match these filters.') . ") Tj ET\n";
+        $cur .= $text($mx, $y - 18, 'No records match these filters.', 9);
+    }
+    if (!empty($opts['signoff'])) {
+        if ($y - 62 < $bottom) {
+            $newPage();
+        }
+        $cur .= $text($mx, $y - 28, 'Certified by (General Secretary): ______________________      Signature: ______________      Date: ____________', 9)
+            . $text($mx, $y - 54, 'Returning Officer: ____________________________________      Signature: ______________      Date: ____________', 9);
     }
     $pages[] = $cur;
+
+    $logo = null;
+    if (is_file(LETTER_LOGO) && ($size = getimagesize(LETTER_LOGO))) {
+        $logo = ['data' => (string) file_get_contents(LETTER_LOGO), 'w' => $size[0], 'h' => $size[1]];
+    }
+    $faint = $logo && is_file(LETTER_LOGO_FAINT) && ($faintSize = getimagesize(LETTER_LOGO_FAINT))
+        ? ['data' => (string) file_get_contents(LETTER_LOGO_FAINT), 'w' => $faintSize[0], 'h' => $faintSize[1]] : null;
     $count = count($pages);
+    $subLines = [];
+    foreach (preg_split('/\R/', wordwrap($subtitle, 175, "\n", true)) as $line) {
+        $subLines[] = $line;
+    }
     foreach ($pages as $p => &$content) {
-        $content = sprintf("0.078 0.325 0.176 rg BT /F2 15 Tf 1 0 0 1 %.2f %.2f Tm (%s) Tj ET\n", $mx, $H - 28, $esc($title))
-            . sprintf("0.35 0.35 0.35 rg BT /F1 8 Tf 1 0 0 1 %.2f %.2f Tm (%s) Tj ET\n", $mx, $H - 42, $esc(mb_substr($subtitle, 0, 190)))
-            . $content
-            . sprintf("0.4 0.4 0.4 rg BT /F1 8 Tf 1 0 0 1 %.2f 16 Tm (%s) Tj ET\n", $W - $mx - 70, $esc('Page ' . ($p + 1) . ' of ' . $count))
-            . sprintf("0.4 0.4 0.4 rg BT /F1 8 Tf 1 0 0 1 %.2f 16 Tm (%s) Tj ET\n", $mx, $esc('Gulu University Convocation (GUCO). Confidential: contains personal data.'));
+        // Headed paper.
+        $letter = $logo ? sprintf("q 54 0 0 54 %.2f %.2f cm /Im1 Do Q\n", $mx, $H - 74) : '';
+        $tx = $logo ? $mx + 66 : $mx;
+        $letter .= $text($tx, $H - 36, LETTER_ORG, 16, $green, true)
+            . $text($tx, $H - 50, LETTER_TAGLINE, 9, '0.72 0.47 0.12', true)
+            . $text($tx, $H - 63, LETTER_ADDRESS, 8.5, $grey);
+        foreach (LETTER_CONTACT as $i => $line) {
+            $letter .= $text($W - $mx - 118, $H - 36 - 13 * $i, $line, 8.5, $grey);
+        }
+        $letter .= sprintf("%s rg %.2f %.2f %.2f 2.6 re f\n", $green, $mx, $H - 82, $avail)
+            . sprintf("0.949 0.722 0.027 rg %.2f %.2f %.2f 1.4 re f\n", $mx, $H - 85, $avail)
+            . $text($mx, $H - 101, $title, 12.5, $green, true);
+        foreach (array_slice($subLines, 0, 2) as $i => $line) {
+            $letter .= $text($mx, $H - 113 - 10 * $i, $line, 8, $grey);
+        }
+        // Footer.
+        $foot = sprintf("0.949 0.722 0.027 rg %.2f 36 %.2f 1.4 re f\n", $mx, $avail)
+            . $text($mx, 24, LETTER_ORG . '  |  ' . LETTER_ADDRESS . '  |  ' . LETTER_CONTACT[0], 7.5, $green, true)
+            . $text($mx, 13, report_stamp($opts), 7.5, $grey)
+            . $text($W - $mx - 52, 13, 'Page ' . ($p + 1) . ' of ' . $count, 7.5, $grey);
+        // Watermark: the faded logo behind the table and the words faintly across the page.
+        $a = deg2rad(28);
+        $under = $faint ? sprintf("q 300 0 0 300 %.2f %.2f cm /Im2 Do Q\n", ($W - 300) / 2, ($H - 300) / 2 - 25) : '';
+        $water = sprintf("q /GS1 gs 0.078 0.325 0.176 rg BT /F2 54 Tf %.4f %.4f %.4f %.4f 150 120 Tm (%s) Tj ET Q\n", cos($a), sin($a), -sin($a), cos($a), $esc(LETTER_WATERMARK));
+        $content = $under . $letter . $content . $foot . $water;
     }
     unset($content);
+
     $objs = [];
     $objs[1] = '<< /Type /Catalog /Pages 2 0 R >>';
-    $kids = [];
-    for ($i = 0; $i < $count; $i++) {
-        $kids[] = (5 + $i * 2) . ' 0 R';
-    }
-    $objs[2] = '<< /Type /Pages /Kids [' . implode(' ', $kids) . '] /Count ' . $count . ' >>';
     $objs[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
     $objs[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+    $objs[5] = '<< /Type /ExtGState /ca 0.09 /CA 0.09 >>';
+    $image = fn(?array $im) => $im ? '<< /Type /XObject /Subtype /Image /Width ' . $im['w'] . ' /Height ' . $im['h'] . ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' . strlen($im['data']) . " >>\nstream\n" . $im['data'] . "\nendstream" : '<< >>';
+    $objs[6] = $image($logo);
+    $objs[7] = $image($faint);
+    $xobjects = ($logo ? ' /Im1 6 0 R' : '') . ($faint ? ' /Im2 7 0 R' : '');
+    $resources = '<< /Font << /F1 3 0 R /F2 4 0 R >> /ExtGState << /GS1 5 0 R >>' . ($xobjects ? ' /XObject <<' . $xobjects . ' >>' : '') . ' >>';
+    $kids = [];
     foreach ($pages as $i => $content) {
-        $pg = 5 + $i * 2;
-        $objs[$pg] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' . ($pg + 1) . ' 0 R >>';
+        $pg = 8 + $i * 2;
+        $kids[] = $pg . ' 0 R';
+        $objs[$pg] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources ' . $resources . ' /Contents ' . ($pg + 1) . ' 0 R >>';
         $objs[$pg + 1] = '<< /Length ' . strlen($content) . " >>\nstream\n" . $content . "endstream";
     }
+    $objs[2] = '<< /Type /Pages /Kids [' . implode(' ', $kids) . '] /Count ' . $count . ' >>';
+    ksort($objs);
     $pdf = "%PDF-1.4\n";
     $offsets = [];
     foreach ($objs as $num => $body) {
@@ -351,16 +475,18 @@ function member_report_pdf(string $title, array $head, array $rows, string $subt
     return $pdf . 'trailer << /Size ' . (count($objs) + 1) . ' /Root 1 0 R >>' . "\nstartxref\n$xref\n%%EOF";
 }
 
-function member_report_send(string $format, string $title, array $head, array $rows, string $subtitle): void
+/** Sends the report as a download. $opts: by (who generated it), ref, signoff (signature lines), file (name stem). */
+function member_report_send(string $format, string $title, array $head, array $rows, string $subtitle, array $opts = []): void
 {
-    $base = 'guco-members-' . date('Ymd-His');
+    $opts['ref'] ??= 'GUCO/RPT/' . date('Ymd-His');
+    $base = 'guco-' . ($opts['file'] ?? 'members') . '-' . date('Ymd-His');
     if ($format === 'csv') {
         csv_download($base . '.csv', $head, $rows);
     }
     $types = [
-        'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', fn() => member_report_xlsx($title, $head, $rows, $subtitle)],
-        'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', fn() => member_report_docx($title, $head, $rows, $subtitle)],
-        'pdf' => ['application/pdf', fn() => member_report_pdf($title, $head, $rows, $subtitle)],
+        'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', fn() => member_report_xlsx($title, $head, $rows, $subtitle, $opts)],
+        'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', fn() => member_report_docx($title, $head, $rows, $subtitle, $opts)],
+        'pdf' => ['application/pdf', fn() => member_report_pdf($title, $head, $rows, $subtitle, $opts)],
     ];
     if (!isset($types[$format])) {
         return;
