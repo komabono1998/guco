@@ -3,7 +3,6 @@ require_once __DIR__ . '/includes/bootstrap.php';
 $pageTitle = 'Existing member? Find your GUCO number';
 $pageDesc = 'Members who already hold a GUCO number can find their record by number or name, confirm their registration, renew their subscription and create their Member Portal account.';
 $already = current_user();
-$found = null;      // the record the visitor picked
 $matches = null;    // records matching a search (null before any search)
 $tooMany = false;
 $number = trim($_POST['guco_no'] ?? '');
@@ -27,11 +26,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'pick') {
         $pickId = (int) ($_POST['id'] ?? 0);
         if (in_array($pickId, $_SESSION['claim_options'] ?? [], true)) {
-            $found = q('SELECT * FROM legacy_members WHERE id = ?', [$pickId])->fetch() ?: null;
-            if ($found && $found['status'] === 'unclaimed') {
-                $_SESSION['legacy_claim'] = ['id' => (int) $found['id'], 'at' => time()];
+            $pick = q("SELECT * FROM legacy_members WHERE id = ? AND status <> 'withdrawn'", [$pickId])->fetch();
+            if ($pick && !$pick['claimed_user_id']) {
+                // Straight to the registration form, filled in from the record.
+                $_SESSION['legacy_claim'] = ['id' => (int) $pick['id'], 'at' => time()];
                 redirect('register.php');
             }
+            if ($pick) {
+                // Already has an account: sign in, then land on the page for submitting a renewal or updating details.
+                if ($already) {
+                    redirect('member/payments.php');
+                }
+                $_SESSION['after_login'] = 'member/payments.php';
+                flash(legacy_display_name($pick) . ' (' . $pick['guco_no'] . '): you already have an account. Log in to submit your renewal or update your details.');
+                redirect('member/login.php');
+            }
+            flash('Please search again and choose your record.', 'error');
         } else {
             flash('Please search again and choose your record.', 'error');
         }
@@ -74,17 +84,7 @@ require __DIR__ . '/includes/header.php';
 
 <?= guide_strip('existing') ?>
 
-<?php if ($found): ?>
-  <div class="card accent" style="max-width:760px;margin-bottom:24px">
-    <h2 style="margin-top:0"><?= e(legacy_display_name($found)) ?></h2>
-    <p class="meta">GUCO No. <?= e($found['guco_no']) ?> &middot; <?= e(LEGACY_DESIGNATIONS[$found['designation']] ?? '') ?></p>
-    <?php if ($found['status'] === 'claimed'): ?>
-      <p>This number already has a Member Portal account. <a href="<?= url('member/login.php') ?>">Log in</a>, or <a href="<?= url('forgot.php') ?>">reset your password</a> if you have forgotten it.</p>
-    <?php else: ?>
-      <p>The Secretariat needs to confirm this record before it can be used (for example because the number appears more than once on the register). Please <a href="<?= url('contact.php?category=Membership') ?>">contact the Secretariat</a> and quote your GUCO number.</p>
-    <?php endif; ?>
-  </div>
-<?php elseif ($matches !== null): ?>
+<?php if ($matches !== null): ?>
   <?php if ($matches): ?>
     <section style="max-width:760px;margin-bottom:24px">
       <h2 style="margin-top:0"><?= count($matches) === 1 ? 'We found a record' : 'We found ' . count($matches) . ' records' ?></h2>

@@ -171,7 +171,7 @@ if ($open && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if ($claimNow) {
             // Link the register entry to this account; only one account can ever claim it.
-            $linked = q("UPDATE legacy_members SET claimed_user_id = ?, claimed_at = NOW(), status = 'claimed' WHERE id = ? AND status = 'unclaimed' AND claimed_user_id IS NULL", [$uid, $claimNow['id']])->rowCount();
+            $linked = q("UPDATE legacy_members SET claimed_user_id = ?, claimed_at = NOW(), status = 'claimed' WHERE id = ? AND status IN ('unclaimed','disputed') AND claimed_user_id IS NULL", [$uid, $claimNow['id']])->rowCount();
             if (!$linked) {
                 $pdo->rollBack();
                 unset($_SESSION['legacy_claim']);
@@ -179,6 +179,10 @@ if ($open && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 redirect('claim.php');
             }
             q('UPDATE member_profiles SET legacy_guco_no = ? WHERE user_id = ?', [$claimNow['guco_no'], $uid]);
+            if ($claimNow['status'] === 'disputed') {
+                q('UPDATE member_profiles SET admin_notes = CONCAT(COALESCE(admin_notes, \'\'), ?) WHERE user_id = ?', [
+                    'POSSIBLE DUPLICATE: ' . $claimNow['guco_no'] . " is marked on the register as needing confirmation (for example the number is shared). Confirm who holds it before approving.\n", $uid]);
+            }
             // Already on a subscribed-members list: record that period, so renewal shows as due once it has passed.
             if (!empty($claimNow['subscribed_year'])) {
                 $subYear = (int) $claimNow['subscribed_year'];
@@ -234,13 +238,17 @@ if ($open && $_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 require __DIR__ . '/includes/header.php';
 ?>
+<?php if ($claim): ?>
+<div class="page-head"><h1>Update and submit your registration</h1><p><?= e(legacy_display_name($claim)) ?> &middot; <?= e($claim['guco_no']) ?></p></div>
+<?php else: ?>
 <div class="page-head"><h1>Join GUCO</h1><p>Membership application and proof of payment</p></div>
 <?= guide_strip('new') ?>
+<?php endif; ?>
 <?php if (!$open): ?>
   <p class="notice">Online applications are not open at the moment. Please <a href="<?= url('contact.php?category=Membership') ?>">contact the Secretariat</a>.</p>
 <?php else: ?>
 <?php if ($claim): ?>
-  <div class="notice"><strong>Existing GUCO member: <?= e(legacy_display_name($claim)) ?> (<?= e($claim['guco_no']) ?>).</strong> Check and complete the details below. Your GUCO number stays the same, and the Secretariat confirms your membership after you submit. <a href="<?= url('claim.php?cancel=1') ?>">Not you?</a></div>
+  <p class="notice">Check your details, complete the rest and submit. Your GUCO number stays the same. Fields marked * are required. <a href="<?= url('claim.php?cancel=1') ?>">Not you?</a></p>
 <?php else: ?>
 <div class="reg-existing">
   <a class="re-card" href="<?= url('claim.php') ?>">
@@ -254,7 +262,6 @@ require __DIR__ . '/includes/header.php';
     <span class="re-go">Log in to your portal <?= icon('arrow-right', 16) ?></span>
   </a>
 </div>
-<?php endif; ?>
 <ol class="steps">
   <li><strong>Apply</strong> Fill in this form. Upload your proof of payment now, or choose to pay later.</li>
   <li><strong>Verification</strong> The Secretariat checks your details and payment.</li>
@@ -262,6 +269,7 @@ require __DIR__ . '/includes/header.php';
   <li><strong>Your card</strong> View and print it from the Member Portal.</li>
 </ol>
 <p>Membership is open to eligible persons above 18 years under Article 5 of the Constitution, and takes effect on registration and full payment of the applicable fees. See the <a href="<?= url('membership.php#categories') ?>">membership categories</a> to choose yours. Fields marked * are required.</p>
+<?php endif; ?>
 
 <form method="post" enctype="multipart/form-data" class="stack wide">
   <?= csrf_field() ?><?= spam_fields() ?>
@@ -269,7 +277,7 @@ require __DIR__ . '/includes/header.php';
   <div class="dupe-box" id="dupeBox" role="alert">
     <h2>Have you registered with GUCO before?</h2>
     <p>These records look like yours. Please check them so that you do not end up with two records.</p>
-    <ul><?php foreach ($dupes as $d): ?><li><strong><?= e($d['name']) ?></strong><?= $d['guco_no'] ? ' (' . e($d['guco_no']) . ')' : '' ?><?= $d['detail'] ? ', ' . e($d['detail']) : '' ?>: <?= $d['kind'] === 'register' && $d['status'] === 'unclaimed' ? 'on the GUCO register, not yet claimed' : 'already has an account' . ($d['email_hint'] ? ' (' . e($d['email_hint']) . ')' : '') ?></li><?php endforeach; ?></ul>
+    <ul><?php foreach ($dupes as $d): ?><li><strong><?= e($d['name']) ?></strong><?= $d['guco_no'] ? ' (' . e($d['guco_no']) . ')' : '' ?><?= $d['detail'] ? ', ' . e($d['detail']) : '' ?>: <?= $d['kind'] === 'register' && in_array($d['status'], ['unclaimed', 'disputed'], true) ? 'on the GUCO register, not yet claimed' : 'already has an account' . ($d['email_hint'] ? ' (' . e($d['email_hint']) . ')' : '') ?></li><?php endforeach; ?></ul>
     <p>If one of these is you, <a href="<?= url('claim.php') ?>">find your record</a> or <a href="<?= url('member/login.php') ?>">sign in</a>. Otherwise tick the box below and submit again. Please choose your photo and proof of payment again.</p>
     <label class="check"><input type="checkbox" name="confirm_new" value="1"> I confirm that I have not registered with GUCO before and none of these records is me.</label>
   </div>

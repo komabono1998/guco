@@ -47,7 +47,7 @@ function legacy_pending_claim(): ?array
         unset($_SESSION['legacy_claim']);
         return null;
     }
-    $row = q("SELECT * FROM legacy_members WHERE id = ? AND status = 'unclaimed' AND claimed_user_id IS NULL", [(int) $c['id']])->fetch();
+    $row = q("SELECT * FROM legacy_members WHERE id = ? AND status IN ('unclaimed','disputed') AND claimed_user_id IS NULL", [(int) $c['id']])->fetch();
     if (!$row) {
         unset($_SESSION['legacy_claim']);
         return null;

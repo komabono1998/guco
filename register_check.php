@@ -27,7 +27,7 @@ if ($action === 'claim') {
     if (!in_array($id, $_SESSION['dupe_options'] ?? [], true)) {
         dq_out(['ok' => false, 'error' => 'Please check again and choose your record.'], 400);
     }
-    $row = q("SELECT id FROM legacy_members WHERE id = ? AND status = 'unclaimed' AND claimed_user_id IS NULL", [$id])->fetch();
+    $row = q("SELECT id FROM legacy_members WHERE id = ? AND status IN ('unclaimed','disputed') AND claimed_user_id IS NULL", [$id])->fetch();
     if (!$row) {
         dq_out(['ok' => false, 'error' => 'That record is no longer available. Please contact the Secretariat.'], 409);
     }
@@ -40,8 +40,8 @@ if (mb_strlen($name) < 3) {
     dq_out(['ok' => true, 'matches' => []]);
 }
 $matches = dedupe_candidates($name, trim((string) ($_POST['phone'] ?? '')));
-$_SESSION['dupe_options'] = array_values(array_map(fn($m) => $m['id'], array_filter($matches, fn($m) => $m['kind'] === 'register' && $m['status'] === 'unclaimed')));
+$_SESSION['dupe_options'] = array_values(array_map(fn($m) => $m['id'], array_filter($matches, fn($m) => $m['kind'] === 'register' && in_array($m['status'], ['unclaimed', 'disputed'], true))));
 dq_out(['ok' => true, 'matches' => array_map(fn($m) => [
     'kind' => $m['kind'], 'id' => $m['kind'] === 'register' ? $m['id'] : 0, 'guco_no' => $m['guco_no'], 'name' => $m['name'], 'detail' => $m['detail'],
-    'claimable' => $m['kind'] === 'register' && $m['status'] === 'unclaimed', 'reason' => $m['reason'], 'email_hint' => $m['email_hint'],
+    'claimable' => $m['kind'] === 'register' && in_array($m['status'], ['unclaimed', 'disputed'], true), 'reason' => $m['reason'], 'email_hint' => $m['email_hint'],
 ], $matches)]);

@@ -225,7 +225,8 @@ function delete_member_account(int $userId): ?string
     $pdo->beginTransaction();
     // A number the website created for this registration is removed; an entry from the old register becomes unclaimed again.
     q("DELETE FROM legacy_members WHERE claimed_user_id = ? AND source LIKE 'Website registration%'", [$userId]);
-    q("UPDATE legacy_members SET status = 'unclaimed', claimed_user_id = NULL, claimed_at = NULL WHERE claimed_user_id = ?", [$userId]);
+    q("UPDATE legacy_members SET status = IF(guco_no IN (SELECT guco_no FROM (SELECT guco_no FROM legacy_members GROUP BY guco_no HAVING COUNT(*) > 1) d), 'disputed', 'unclaimed'),
+        claimed_user_id = NULL, claimed_at = NULL WHERE claimed_user_id = ?", [$userId]);
     foreach (['notifications', 'mentorship_profiles', 'job_applications'] as $table) {
         q("DELETE FROM $table WHERE user_id = ?", [$userId]);
     }

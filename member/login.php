@@ -14,7 +14,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!empty($_SESSION['2fa'])) {
         redirect('admin/verify.php');
     }
-    redirect('member/');
+    // Only pages on this list can be asked for, so the sign-in can never send anyone elsewhere.
+    $next = $_SESSION['after_login'] ?? '';
+    unset($_SESSION['after_login']);
+    redirect(in_array($next, ['member/payments.php', 'member/profile.php'], true) ? $next : 'member/');
 }
 $features = [
     ['id-card', 'Membership card and ID', 'View, print and share your card with a QR code.'],
