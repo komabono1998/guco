@@ -41,7 +41,9 @@ $delta = function (int $now, int $prev) {
 // ---- KPIs ----
 $kpis = [];
 $pendingApps = [];
+$failedRegs = [];
 if (can('members')) {
+    $failedRegs = q("SELECT created_at, detail FROM audit_log WHERE action = 'registration_failed' AND created_at >= DATE_SUB(NOW(), INTERVAL 14 DAY) ORDER BY id DESC LIMIT 20")->fetchAll();
     // Every application still waiting for a decision, oldest first.
     $pendingApps = q("SELECT u.id, u.full_name, u.email, u.created_at, p.member_no, p.category, p.pay_later, p.admin_notes,
             (SELECT COUNT(*) FROM member_payments mp WHERE mp.user_id = u.id AND mp.status = 'pending') AS pay_pending,
@@ -227,6 +229,19 @@ admin_header('Dashboard');
   <?php else: ?>
     <div class="allclear"><?= icon('check-circle', 34) ?><strong>No applications are waiting</strong><br>New registrations appear here as soon as the form is submitted.</div>
   <?php endif; ?>
+</section>
+<?php endif; ?>
+
+<?php if (can('members') && $failedRegs): ?>
+<section class="wid pend" id="failed-regs">
+  <h3>Registrations that did not go through <small>last 14 days</small></h3>
+  <p class="meta">These people tried to register but nothing was saved, so they have no account and received no email.</p>
+  <div class="table-wrap pend-scroll"><table>
+    <tr><th>When</th><th>Email</th><th>Reason</th></tr>
+    <?php foreach ($failedRegs as $f): [$fe, $fw] = array_pad(explode(' | ', (string) $f['detail'], 2), 2, ''); ?>
+      <tr><td><?= e(fmt_date($f['created_at'], 'j M, g:ia')) ?></td><td><?= e($fe) ?></td><td><?= e($fw) ?></td></tr>
+    <?php endforeach; ?>
+  </table></div>
 </section>
 <?php endif; ?>
 

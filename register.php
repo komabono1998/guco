@@ -26,6 +26,25 @@ $sel = fn($k, $v) => ($_POST[$k] ?? ($pre[$k] ?? ($k === 'category' ? ($_GET['ca
 $fees = ['founder' => 'fee_founder', 'ordinary' => 'fee_ordinary', 'honorary' => 'fee_honorary', 'life' => 'fee_life'];
 
 if ($open && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Every attempt that does not finish is recorded with its reason, so the Secretariat can see it on the dashboard.
+    $failed = fn(string $why) => audit('registration_failed', mb_substr((strtolower(trim((string) ($_POST['email'] ?? ''))) ?: 'no email') . ' | ' . $why, 0, 250));
+    set_exception_handler(function (Throwable $ex) use ($failed) {
+        if (db()->inTransaction()) {
+            db()->rollBack();
+        }
+        error_log('Registration failed: ' . $ex);
+        $failed('Site fault: ' . $ex->getMessage());
+        flash('Your application was NOT saved because of a fault on our side. The Secretariat has been shown the details. Please try again later.', 'error');
+        redirect('register.php');
+    });
+    if (!$_POST && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+        $failed('The attached files were too large for the server, so nothing arrived.');
+        flash('Your application was NOT saved: the attached files are too large. Use smaller photos and try again.', 'error');
+        redirect('register.php');
+    }
+    if (!hash_equals((string) ($_SESSION['csrf'] ?? ''), (string) ($_POST['csrf'] ?? '')) || empty($_SESSION['csrf'])) {
+        $failed('The form had expired (page left open too long, or cookies blocked).');
+    }
     csrf_check();
     $name = trim($_POST['full_name'] ?? '');
     $email = strtolower(trim($_POST['email'] ?? ''));
@@ -98,7 +117,8 @@ if ($open && $_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($error) {
-        flash($error, 'error');
+        $failed($error);
+        flash('Your application has NOT been submitted yet. ' . $error, 'error');
     } else {
         $pdo = db();
         $pdo->beginTransaction();
