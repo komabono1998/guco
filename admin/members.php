@@ -10,9 +10,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     if ($user && $id !== (int) $admin['id']) {
         if ($action === 'delete') {
-            q('DELETE FROM users WHERE id = ?', [$id]);
-            audit('delete_member', "{$user['email']} (id $id)");
-            flash('Member deleted.');
+            if ($err = delete_member_account($id)) {
+                flash($err, 'error');
+                redirect('admin/members.php?id=' . $id);
+            }
+            flash('Member record deleted. ' . $user['email'] . ' can now register afresh.');
             redirect('admin/members.php');
         }
         if (in_array($action, ['pay_verified', 'pay_rejected'], true)) {
@@ -152,7 +154,7 @@ if (isset($_GET['id'])) {
         <button class="secondary" name="action" value="reset_password" onclick="return confirm('Generate a new temporary password for this member?')">Reset password</button>
         <?php if (!$m['membership_id']): ?><button name="action" value="approve">Approve &amp; issue ID</button><?php endif; ?>
         <?php if ($m['status'] !== 'rejected'): ?><button class="danger" name="action" value="reject" onclick="return confirm('Reject this application?')">Reject</button><?php endif; ?>
-        <?php if ((int) $m['id'] !== (int) $admin['id']): ?><button class="danger" name="action" value="delete" onclick="return confirm('Permanently delete this member and their data?')">Delete</button><?php endif; ?>
+        <?php if ((int) $m['id'] !== (int) $admin['id']): ?><button class="danger" name="action" value="delete" onclick="return confirm('Permanently delete this account, profile, payments and uploaded files? This cannot be undone. The person will be able to register afresh.')">Delete &amp; allow fresh registration</button><?php endif; ?>
       </div>
     </form>
 

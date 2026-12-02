@@ -207,6 +207,43 @@ function approve_member(int $userId, bool $waive): ?string
     return null;
 }
 
+/**
+ * Permanently deletes a member account so the person can register afresh. Returns an error message, or null when done.
+ * Only ordinary member accounts can be removed here (staff are managed under Users & roles).
+ */
+function delete_member_account(int $userId): ?string
+{
+    $u = q('SELECT id, email, role FROM users WHERE id = ?', [$userId])->fetch();
+    if (!$u) {
+        return 'Member not found.';
+    }
+    if ($u['role'] !== 'member') {
+        return 'This is a staff account. Manage it under Users & roles.';
+    }
+    $files = q('SELECT photo FROM member_profiles WHERE user_id = ? UNION SELECT proof_file FROM member_payments WHERE user_id = ?', [$userId, $userId])->fetchAll(PDO::FETCH_COLUMN);
+    $pdo = db();
+    $pdo->beginTransaction();
+    // A number the website created for this registration is removed; an entry from the old register becomes unclaimed again.
+    q("DELETE FROM legacy_members WHERE claimed_user_id = ? AND source LIKE 'Website registration%'", [$userId]);
+    q("UPDATE legacy_members SET status = 'unclaimed', claimed_user_id = NULL, claimed_at = NULL WHERE claimed_user_id = ?", [$userId]);
+    foreach (['notifications', 'mentorship_profiles', 'job_applications'] as $table) {
+        q("DELETE FROM $table WHERE user_id = ?", [$userId]);
+    }
+    q('DELETE FROM event_registrations WHERE user_id = ? OR email = ?', [$userId, $u['email']]);
+    q('DELETE FROM login_attempts WHERE email = ?', [$u['email']]);
+    // Profile, payments, chapter membership and projects go with the account.
+    q('DELETE FROM users WHERE id = ?', [$userId]);
+    $pdo->commit();
+    foreach (array_filter($files) as $file) {
+        $path = dirname(config('storage_dir')) . '/members/' . basename($file);
+        if (is_file($path)) {
+            @unlink($path);
+        }
+    }
+    audit('delete_member', "{$u['email']} (id $userId)");
+    return null;
+}
+
 /** Default end of subscription cover for a payment: one year for ordinary members, none (lifetime) otherwise. */
 function default_paid_until(array $payment, string $category): ?string
 {

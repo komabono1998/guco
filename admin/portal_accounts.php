@@ -2,6 +2,14 @@
 require_once __DIR__ . '/../includes/admin.php';
 require_perm('members');
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delete') {
+    csrf_check();
+    $who = q('SELECT email FROM users WHERE id = ?', [(int) ($_POST['id'] ?? 0)])->fetchColumn();
+    $err = delete_member_account((int) ($_POST['id'] ?? 0));
+    $err ? flash($err, 'error') : flash('Member record deleted. ' . $who . ' can now register afresh.');
+    redirect('admin/portal_accounts.php');
+}
+
 // Everyone who already has a Member Portal account, i.e. can sign in with their email and password.
 $status = in_array($_GET['status'] ?? '', ['approved', 'pending', 'rejected'], true) ? $_GET['status'] : '';
 $search = trim($_GET['q'] ?? '');
@@ -50,7 +58,9 @@ admin_header('Portal accounts');
       <td><?= e(fmt_date($r['created_at'], 'j M Y')) ?></td>
       <td><span class="badge <?= $r['status'] === 'approved' ? '' : ($r['status'] === 'pending' ? 'warn' : 'bad') ?>"><?= e($r['status']) ?></span></td>
       <td><?= $r['welcome'] ? '<span class="badge ' . ($r['welcome'] === 'sent' ? '' : 'bad') . '">' . e($r['welcome']) . '</span>' : '<span class="meta">none</span>' ?></td>
-      <td><a class="btn secondary" href="members.php?id=<?= (int) $r['id'] ?>">Open</a></td>
+      <td><div class="row-actions"><a class="btn secondary" href="members.php?id=<?= (int) $r['id'] ?>">Open</a>
+        <form method="post" onsubmit="return confirm(this.dataset.ask)" data-ask="Permanently delete the record of <?= e($r['full_name']) ?> (<?= e($r['email']) ?>), including payments and uploaded files? This cannot be undone. They will be able to register afresh.">
+          <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $r['id'] ?>"><button class="danger" name="action" value="delete">Delete</button></form></div></td>
     </tr>
   <?php endforeach; if (!$rows): ?><tr><td colspan="8">No portal accounts found.</td></tr><?php endif; ?>
 </table></div>
