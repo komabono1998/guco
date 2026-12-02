@@ -5,9 +5,9 @@
  */
 const GUIDE_PDF = 'assets/docs/GUCO-Membership-Registration-and-Renewal-Guide.pdf';
 const GUIDE_DOCX = 'assets/docs/GUCO-Membership-Registration-and-Renewal-Guide.docx';
-const GUIDE_PAGE_NEW = 2;       // Route A: new registration
-const GUIDE_PAGE_EXISTING = 4;  // Route B: existing GUCO members
-const GUIDE_PAGE_RENEW = 5;     // Route C: updating details and renewing
+const GUIDE_PAGE_NEW = 3;       // Route A: new registration
+const GUIDE_PAGE_EXISTING = 5;  // Route B: existing GUCO members
+const GUIDE_PAGE_RENEW = 6;     // Route C: updating details and renewing
 
 function guide_url(int $page = 1): string
 {
