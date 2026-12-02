@@ -98,7 +98,7 @@ const NEWS_CATEGORIES = [
 const PERMS = [
     // The four officers follow Article 15 of the Constitution. member_lists, dues_lists and finance_reports allow viewing and export only.
     'members' => ['super_admin', 'secretariat', 'membership_officer', 'general_secretary'],
-    'payments' => ['super_admin', 'secretariat', 'finance_officer', 'treasurer'],
+    'payments' => ['super_admin', 'secretariat', 'finance_officer', 'treasurer', 'general_secretary'],
     'report_centre' => ['super_admin', 'secretariat', 'membership_officer', 'finance_officer', 'chairperson', 'general_secretary', 'treasurer', 'publicity_secretary'],
     'finance_reports' => ['super_admin', 'secretariat', 'finance_officer', 'chairperson', 'treasurer'],
     'dues_lists' => ['super_admin', 'secretariat', 'membership_officer', 'chairperson', 'general_secretary', 'treasurer'],
