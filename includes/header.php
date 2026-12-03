@@ -31,7 +31,7 @@ foreach (['color_primary' => ['--green', '--green-2'], 'color_accent' => ['--gol
     }
 }
 // ---- SEO: title, description, canonical, robots, social image, structured data ----
-$privatePages = ['login.php', 'logout.php', 'portal.php', 'forgot.php', 'reset.php', 'claim.php', 'profile.php', 'card.php', 'ticket.php', 'receipt.php', 'download.php', 'verify.php', 'subscribe.php', 'member_file.php', 'file.php', '404.php', 'register.php'];
+$privatePages = ['login.php', 'logout.php', 'portal.php', 'forgot.php', 'reset.php', 'verify_email.php', 'claim.php', 'profile.php', 'card.php', 'ticket.php', 'receipt.php', 'download.php', 'verify.php', 'subscribe.php', 'member_file.php', 'file.php', '404.php', 'register.php'];
 $fullTitle = $here === 'index.php' && $pageTitle === 'Home'
     ? $siteName . ' (GUCO) | Gulu University Alumni Association'
     : $pageTitle . ' | ' . config('short_name');

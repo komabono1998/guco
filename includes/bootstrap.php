@@ -277,6 +277,15 @@ function require_login(): array
         flash('Please log in to continue.', 'error');
         redirect(str_contains($area, '/admin/') ? 'admin/login.php' : 'member/login.php');
     }
+    // A new member confirms their email address with a code before using the portal.
+    if (needs_email_code($u)) {
+        foreach (['member/payments.php', 'member/profile.php'] as $page) {
+            if (str_ends_with($_SERVER['SCRIPT_NAME'] ?? '', '/' . $page)) {
+                $_SESSION['after_verify'] = $page;
+            }
+        }
+        redirect('verify_email.php');
+    }
     return $u;
 }
 
@@ -443,6 +452,7 @@ require_once __DIR__ . '/guide.php';
 require_once __DIR__ . '/member_report.php';
 require_once __DIR__ . '/network.php';
 require_once __DIR__ . '/related.php';
+require_once __DIR__ . '/email_codes.php';
 require_once __DIR__ . '/portal_mail.php';
 require_once __DIR__ . '/twofactor.php';
 require_once __DIR__ . '/analytics.php';

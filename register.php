@@ -233,6 +233,11 @@ if ($open && $_SERVER['REQUEST_METHOD'] === 'POST') {
             'guco' => $claimNow ? $claimNow['guco_no'] : $gucoNo, 'member_no' => member_no_label($memberNo),
             'payment' => $payLater || !($proof || $amount > 0) ? 'due' : 'received',
         ];
+        // The application is saved. Now confirm the email address with a code.
+        if (needs_email_code(q('SELECT * FROM users WHERE id = ?', [$uid])->fetch())) {
+            $_SESSION['after_verify'] = 'register_success.php';
+            redirect('verify_email.php');
+        }
         redirect('register_success.php');
     }
 }
