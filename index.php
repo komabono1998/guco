@@ -87,6 +87,7 @@ $progIcons = ['users', 'graduation', 'heart', 'award'];
   </div>
 </section>
 <?php endif; ?>
+<?= payment_card() ?>
 
 <?php if ($partners): ?>
 <section class="partners" aria-label="Partners">

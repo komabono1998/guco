@@ -48,6 +48,15 @@ function make_membership_id(string $category, int $memberNo): string
     return 'GUCO/' . (CATEGORY_CODES[$category] ?? 'MEM') . '/' . date('Y') . '/' . str_pad((string) $memberNo, 6, '0', STR_PAD_LEFT);
 }
 
+/** The registration payment details from Admin > Settings, for public pages; empty until they are set. */
+function payment_card(): string
+{
+    $text = trim(setting('payment_instructions'));
+    return $text === '' ? '' : '<section class="pay-card" aria-label="Registration payment details"><span class="pc-ic">' . icon('wallet', 28) . '</span>'
+        . '<div><h2>Registration payment details</h2><p>' . nl2br(e($text)) . '</p></div>'
+        . '<a class="btn" href="' . url('register.php') . '">Register now</a></section>';
+}
+
 /** Subscriptions and cards end on 31 December: the end of the year the given date falls in. */
 function year_end(?string $date): ?string
 {

@@ -80,6 +80,7 @@ if (!$ev): ?>
       <?php if ($ev['starts_at']): ?><p><a class="btn secondary" href="<?= url('event_ics.php?id=' . (int) $ev['id']) ?>">Add to calendar</a></p><?php endif; ?>
     </div>
   </div>
+  <?php if ($ev['join_cta'] ?? 0): ?><?= payment_card() ?><?php endif; ?>
   <?php if ($canRegister): ?>
     <section id="register" class="section">
       <h2>Register</h2>

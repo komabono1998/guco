@@ -313,3 +313,8 @@ input[type=color] { padding: 2px; height: 42px; width: 84px; }
 
 /* Phones: the membership card labels stay readable */
 @media (max-width: 760px) { .idrow span { font-size: .68rem; } .idcard-head small { font-size: .7rem; } .idqr small { font-size: .68rem; } }
+.pay-card { display: flex; flex-wrap: wrap; gap: 16px 22px; align-items: center; background: #fff8e1; border: 1px solid #f0dc9c; border-left: 6px solid var(--gold); border-radius: 12px; padding: 20px 24px; margin: 24px 0 36px; color: #1b2a22; }
+.pay-card .pc-ic { color: var(--green); }
+.pay-card > div { flex: 1 1 280px; }
+.pay-card h2 { margin: 0 0 6px; font-size: 1.25rem; color: var(--green); }
+.pay-card p { margin: 0; line-height: 1.7; overflow-wrap: anywhere; }
