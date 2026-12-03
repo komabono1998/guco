@@ -294,7 +294,7 @@ require __DIR__ . '/includes/header.php';
 <p>Membership is open to eligible persons above 18 years under Article 5 of the Constitution, and takes effect on registration and full payment of the applicable fees. See the <a href="<?= url('membership.php#categories') ?>">membership categories</a> to choose yours. Fields marked * are required.</p>
 <?php endif; ?>
 
-<form method="post" enctype="multipart/form-data" class="stack wide">
+<form method="post" enctype="multipart/form-data" class="stack wide" id="apply" style="scroll-margin-top:100px">
   <?= csrf_field() ?><?= spam_fields() ?>
   <?php if (!empty($dupes)): ?>
   <div class="dupe-box" id="dupeBox" role="alert">

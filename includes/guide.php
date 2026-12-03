@@ -20,24 +20,24 @@ function guide_size(): string
     return is_file($f) ? number_format(filesize($f) / 1024) . ' KB' : '';
 }
 
-/** A banner offering the guide, with a shortcut for each kind of member. $focus: new | existing | renew | all. */
+/** A banner with a button that starts each kind of registration, and the guide to download. $focus: new | existing | renew | all. */
 function guide_strip(string $focus = 'all'): string
 {
     if (!is_file(__DIR__ . '/../' . GUIDE_PDF)) {
         return '';
     }
     $v = (int) @filemtime(__DIR__ . '/../' . GUIDE_PDF);
-    $btn = function (string $key, string $label, int $page) use ($focus): string {
-        return '<a class="gs-btn' . ($focus === $key ? ' main' : '') . '" href="' . e(guide_url($page)) . '" target="_blank" rel="noopener">' . e($label) . '</a>';
+    $btn = function (string $key, string $label, string $to) use ($focus): string {
+        return '<a class="gs-btn' . ($focus === $key ? ' main' : '') . '" href="' . e(url($to)) . '">' . e($label) . '</a>';
     };
     return '<section class="guide-strip" aria-label="Registration guide">'
         . '<span class="gs-ic" aria-hidden="true">' . icon('file', 26) . '</span>'
-        . '<div class="gs-tx"><b>Registration guide (PDF)</b><small>Step by step: what to prepare, how to register or renew, and what happens next. ' . e(guide_size()) . '.</small></div>'
+        . '<div class="gs-tx"><b>Register or renew</b><small>Choose what you want to do. The step-by-step guide is also here to download (PDF, ' . e(guide_size()) . ').</small></div>'
         . '<div class="gs-btns">'
-        . $btn('new', 'I am new to GUCO', GUIDE_PAGE_NEW)
-        . $btn('existing', 'I subscribed before', GUIDE_PAGE_EXISTING)
-        . $btn('renew', 'Renew or update', GUIDE_PAGE_RENEW)
-        . '<a class="gs-btn full" href="' . e(url('guide_download.php?f=pdf&v=' . $v)) . '" download>Download PDF</a>'
+        . $btn('new', 'I am new to GUCO', 'register.php#apply')
+        . $btn('existing', 'I subscribed before', 'claim.php#find')
+        . $btn('renew', 'Renew or update', 'member/payments.php#renew')
+        . '<a class="gs-btn full" href="' . e(url('guide_download.php?f=pdf&v=' . $v)) . '" download>Download guide (PDF)</a>'
         . (is_file(__DIR__ . '/../' . GUIDE_DOCX) ? '<a class="gs-btn full" href="' . e(url('guide_download.php?f=docx&v=' . $v)) . '" download>Download Word</a>' : '')
         . '</div></section>';
 }

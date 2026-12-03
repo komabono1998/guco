@@ -1,5 +1,8 @@
 <?php
 require_once __DIR__ . '/../includes/portal.php';
+if (!current_user()) {
+    $_SESSION['after_login'] = 'member/payments.php';
+}
 $me = require_login();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

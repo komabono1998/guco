@@ -115,7 +115,7 @@ require __DIR__ . '/includes/header.php';
   <li><strong>Renew</strong> Pay your subscription now, or choose to pay later.</li>
   <li><strong>Portal</strong> Log in to track everything about your membership.</li>
 </ol>
-<form method="post" class="stack" style="max-width:560px">
+<form method="post" class="stack" style="max-width:560px;scroll-margin-top:100px" id="find">
   <?= csrf_field() ?><?= spam_fields() ?><input type="hidden" name="action" value="search">
   <fieldset><legend>Find my record</legend>
     <p class="meta" style="margin-top:0">Use your GUCO number, your name, or both.</p>
