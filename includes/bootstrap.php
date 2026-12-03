@@ -96,6 +96,7 @@ const NEWS_CATEGORIES = [
 ];
 
 const PERMS = [
+    // The General Secretary can also decide everything that waits for approval.
     // The four officers follow Article 15 of the Constitution. member_lists, dues_lists and finance_reports allow viewing and export only.
     'members' => ['super_admin', 'secretariat', 'membership_officer', 'general_secretary'],
     'payments' => ['super_admin', 'secretariat', 'finance_officer', 'treasurer', 'general_secretary'],
@@ -103,10 +104,10 @@ const PERMS = [
     'finance_reports' => ['super_admin', 'secretariat', 'finance_officer', 'chairperson', 'treasurer'],
     'dues_lists' => ['super_admin', 'secretariat', 'membership_officer', 'chairperson', 'general_secretary', 'treasurer'],
     'member_lists' => ['super_admin', 'secretariat', 'membership_officer', 'chairperson', 'general_secretary'],
-    'donations' => ['super_admin', 'secretariat', 'finance_officer', 'treasurer'],
-    'careers' => ['super_admin', 'secretariat', 'career_officer'],
+    'donations' => ['super_admin', 'secretariat', 'finance_officer', 'treasurer', 'general_secretary'],
+    'careers' => ['super_admin', 'secretariat', 'career_officer', 'general_secretary'],
     'halloffame' => ['super_admin', 'secretariat', 'executive', 'communications', 'chairperson', 'publicity_secretary'],
-    'mentorship' => ['super_admin', 'secretariat', 'career_officer', 'membership_officer'],
+    'mentorship' => ['super_admin', 'secretariat', 'career_officer', 'membership_officer', 'general_secretary'],
     'checkin' => ['super_admin', 'secretariat', 'events_officer', 'communications', 'general_secretary', 'publicity_secretary'],
     'backup' => ['super_admin', 'system_admin'],
     'analytics' => ['super_admin', 'system_admin', 'secretariat', 'executive', 'communications', 'chairperson', 'publicity_secretary'],
@@ -114,7 +115,7 @@ const PERMS = [
     'pages' => ['super_admin', 'secretariat', 'communications', 'publicity_secretary'],
     'menu' => ['super_admin', 'secretariat', 'publicity_secretary'],
     'partners' => ['super_admin', 'secretariat', 'communications', 'publicity_secretary'],
-    'projects' => ['super_admin', 'secretariat', 'executive', 'chairperson'],
+    'projects' => ['super_admin', 'secretariat', 'executive', 'chairperson', 'general_secretary'],
     'newsletters' => ['super_admin', 'secretariat', 'communications', 'newsletter_editor', 'general_secretary', 'publicity_secretary'],
     'campus' => ['super_admin', 'secretariat', 'communications', 'publicity_secretary'],
     'mail' => ['super_admin', 'secretariat', 'system_admin', 'general_secretary'],
@@ -123,11 +124,11 @@ const PERMS = [
     'news' => ['super_admin', 'secretariat', 'communications', 'newsletter_editor', 'general_secretary', 'publicity_secretary'],
     'publish' => ['super_admin', 'secretariat', 'communications', 'general_secretary', 'publicity_secretary'],
     'events' => ['super_admin', 'secretariat', 'communications', 'events_officer', 'general_secretary', 'publicity_secretary'],
-    'chapters' => ['super_admin', 'secretariat', 'chapter_coordinator'],
-    'chapters_all' => ['super_admin', 'secretariat'],
+    'chapters' => ['super_admin', 'secretariat', 'chapter_coordinator', 'general_secretary'],
+    'chapters_all' => ['super_admin', 'secretariat', 'general_secretary'],
     'leaders' => ['super_admin', 'secretariat'],
     'programmes' => ['super_admin', 'secretariat', 'communications', 'publicity_secretary'],
-    'awards' => ['super_admin', 'secretariat', 'chairperson'],
+    'awards' => ['super_admin', 'secretariat', 'chairperson', 'general_secretary'],
     'resources' => ['super_admin', 'secretariat', 'communications', 'general_secretary', 'publicity_secretary'],
     'gallery' => ['super_admin', 'secretariat', 'communications', 'publicity_secretary'],
     'messages' => ['super_admin', 'secretariat', 'general_secretary', 'publicity_secretary'],
