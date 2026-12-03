@@ -414,6 +414,11 @@ require __DIR__ . '/includes/header.php';
   </fieldset>
 
   <fieldset><legend>Payment<?= $needProof ? ' *' : '' ?></legend>
+    <?php if (setting('payment_instructions')): ?>
+      <div class="notice"><strong>Payment instructions</strong><br><?= nl2br(e(setting('payment_instructions'))) ?></div>
+    <?php else: ?>
+      <p class="notice">Membership fees are set by Article 9 of the Constitution. <a href="<?= url('contact.php?category=Membership') ?>">Ask the Secretariat</a> to confirm the current fee and the approved payment channel before you pay.</p>
+    <?php endif; ?>
     <?php if ($allowLater): ?>
     <div class="type-pick pay-pick" role="radiogroup" aria-label="When will you pay">
       <?php $pw = $_POST['pay_when'] ?? 'now'; ?>
@@ -422,11 +427,6 @@ require __DIR__ . '/includes/header.php';
     </div>
     <?php endif; ?>
     <div id="payNow">
-    <?php if (setting('payment_instructions')): ?>
-      <div class="notice"><strong>Payment instructions</strong><br><?= nl2br(e(setting('payment_instructions'))) ?></div>
-    <?php else: ?>
-      <p class="notice">Membership fees are set by Article 9 of the Constitution. <a href="<?= url('contact.php?category=Membership') ?>">Ask the Secretariat</a> to confirm the current fee and the approved payment channel before you pay.</p>
-    <?php endif; ?>
     <div class="cols">
       <label>Payment method
         <select name="method"><?php foreach (PAYMENT_METHODS as $m): ?><option<?= $sel('method', $m) ?>><?= e($m) ?></option><?php endforeach; ?></select></label>

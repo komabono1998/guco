@@ -34,7 +34,7 @@ $fields = [
         'show_fees' => ['Show membership fees on the Membership page (only after the Secretariat confirms them)', 'check'],
         'fee_founder' => ['Founder Member one-time fee (UGX)', 'text'], 'fee_ordinary' => ['Ordinary Member annual subscription (UGX)', 'text'],
         'fee_honorary' => ['Honorary Member one-time fee (UGX)', 'text'], 'fee_life' => ['Life Member one-time fee (UGX)', 'text'],
-        'payment_instructions' => ['Payment instructions (shown only to logged-in applicants; add once formally authorised)', 'textarea'],
+        'payment_instructions' => ['Payment instructions (shown to everyone on the Join form, and under Payments in the Member Portal)', 'textarea'],
     ],
 ];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
