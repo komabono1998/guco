@@ -58,6 +58,7 @@ function portal_header(string $title): void
   <a class="portal-brand" href="<?= url('member/') ?>"><img src="<?= e(logo_url()) ?>" alt="" width="38" height="38"><span><strong>Member Portal</strong><small><?= e($siteName) ?></small></span></a>
   <button class="portal-toggle" type="button" aria-expanded="false" aria-controls="portalside" onclick="var n=document.getElementById('portalside');var o=n.classList.toggle('open');this.setAttribute('aria-expanded',o)">Menu</button>
   <div class="portal-user">
+    <?php if (is_staff()): ?><a href="<?= url('admin/') ?>"><?= icon('shield', 16) ?> Admin</a><?php endif; ?>
     <a href="<?= url() ?>"><?= icon('globe', 16) ?> Website</a>
     <a href="<?= url('logout.php') ?>"><?= icon('log-out', 16) ?> Log out</a>
   </div>
