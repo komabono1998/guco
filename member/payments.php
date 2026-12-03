@@ -63,7 +63,11 @@ portal_header('Payments & renewal');
     <div class="cols">
       <label>Purpose <select name="purpose"><?php if (!$approvedReg): ?><option value="registration">Registration / joining fee</option><?php endif; ?><option value="renewal">Subscription renewal</option><option value="other">Other</option></select></label>
       <label>Payment method <select name="method"><?php foreach (PAYMENT_METHODS as $m): ?><option><?= e($m) ?></option><?php endforeach; ?></select></label>
-      <label>Amount paid (UGX) <input type="number" name="amount" min="1" step="any" required></label>
+      <label>Amount paid (UGX) <input type="number" name="amount" min="1" step="any" required value="<?php
+        $myCat = $p['category'] ?? 'ordinary';
+        $paidOnce = (bool) q("SELECT 1 FROM member_payments WHERE user_id = ? AND status = 'verified'", [$me['id']])->fetch();
+        echo $myCat === 'ordinary' || !$paidOnce ? (int) (category_fees()[$myCat] ?? 0) ?: '' : '';
+      ?>"></label>
     </div>
     <div class="cols">
       <label>Reference <input name="reference" required></label>

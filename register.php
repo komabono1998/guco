@@ -430,12 +430,13 @@ require __DIR__ . '/includes/header.php';
     <div class="cols">
       <label>Payment method
         <select name="method"><?php foreach (PAYMENT_METHODS as $m): ?><option<?= $sel('method', $m) ?>><?= e($m) ?></option><?php endforeach; ?></select></label>
-      <label>Amount paid (UGX) <input type="number" name="amount" min="0" step="any" value="<?= $f('amount') ?>"></label>
+      <label>Amount paid (UGX) <input type="number" name="amount" id="regAmount" min="0" step="any" value="<?= $f('amount') ?>"></label>
     </div>
     <div class="cols">
       <label>Transaction / receipt reference <input name="reference" value="<?= $f('reference') ?>"></label>
       <label>Date paid <input type="date" name="paid_on" max="<?= date('Y-m-d') ?>" value="<?= $f('paid_on') ?>"></label>
     </div>
+    <p class="meta" id="feeNote" aria-live="polite">The amount fills in when you choose your membership category.</p>
     <label>Upload proof of payment <span class="hint">(receipt, bank slip or mobile money screenshot; JPG, PNG, WebP or PDF, up to 5MB)</span>
       <input type="file" name="proof" accept="image/jpeg,image/png,image/webp,application/pdf"></label>
     </div>
@@ -482,6 +483,29 @@ require __DIR__ . '/includes/header.php';
     <p class="dq-note">If you continue as new, the Secretariat is told that similar records exist, so they can check for a duplicate before approving you.</p>
   </div>
 </div>
+<script>
+// The amount follows the membership category (Article 9). A figure the applicant typed is left alone.
+(function () {
+  var cat = document.querySelector('select[name=category]'), amount = document.getElementById('regAmount'), note = document.getElementById('feeNote');
+  if (!cat || !amount) return;
+  var fees = <?= json_encode(category_fees()) ?>;
+  var what = { founder: 'Founder Member one-time fee', ordinary: 'Ordinary Member annual subscription', honorary: 'Honorary Member one-time fee', life: 'Life Member one-time fee' };
+  var filled = '';
+  function sync() {
+    var fee = fees[cat.value];
+    if (amount.value === '' || amount.value === filled || Object.values(fees).indexOf(Number(amount.value)) > -1) {
+      amount.value = filled = fee ? String(fee) : '';
+    }
+    if (note && fee) {
+      note.textContent = what[cat.value] + ': UGX ' + fee.toLocaleString('en-UG') + ' (Article 9 of the Constitution).'
+        + (cat.value === 'honorary' ? ' Corporate organisations pay an additional UGX 1,000,000.' : '');
+    } else if (note) {
+      note.textContent = 'The amount fills in when you choose your membership category.';
+    }
+  }
+  cat.addEventListener('change', sync); sync();
+})();
+</script>
 <script>
 (function () {
   var f = document.querySelector('form.wide'); if (!f) return;

@@ -57,6 +57,17 @@ function payment_card(): string
         . '<a class="btn" href="' . url('register.php') . '">Register now</a></section>';
 }
 
+/** Dues under Article 9 of the Constitution, per category. Admin > Settings holds the figures, as a general meeting may revise them. */
+function category_fees(): array
+{
+    $fees = [];
+    foreach (['founder' => 100000, 'ordinary' => 20000, 'honorary' => 200000, 'life' => 400000] as $k => $constitution) {
+        $set = (int) preg_replace('/\D/', '', setting('fee_' . $k));
+        $fees[$k] = $set > 0 ? $set : $constitution;
+    }
+    return $fees;
+}
+
 /** Subscriptions and cards end on 31 December: the end of the year the given date falls in. */
 function year_end(?string $date): ?string
 {
