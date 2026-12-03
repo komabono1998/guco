@@ -51,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $cat = isset(CATEGORY_LABELS[$_POST['category'] ?? '']) ? $_POST['category'] : 'ordinary';
             $sub = in_array($_POST['subscription_status'] ?? '', ['unpaid', 'active', 'arrears'], true) ? $_POST['subscription_status'] : 'unpaid';
             q('UPDATE member_profiles SET member_type=?, category=?, subscription_status=?, paid_until=?, chapter_id=?, admin_notes=? WHERE user_id=?', [
-                isset(MEMBER_TYPES[$_POST['member_type'] ?? '']) ? $_POST['member_type'] : 'alumni', $cat, $sub, ($_POST['paid_until'] ?? '') ?: null, (int) ($_POST['chapter_id'] ?? 0) ?: null, trim($_POST['admin_notes'] ?? ''), $id,
+                isset(MEMBER_TYPES[$_POST['member_type'] ?? '']) ? $_POST['member_type'] : 'alumni', $cat, $sub, year_end($_POST['paid_until'] ?? null), (int) ($_POST['chapter_id'] ?? 0) ?: null, trim($_POST['admin_notes'] ?? ''), $id,
             ]);
             if ($action === 'approve') {
                 $err = approve_member($id, !empty($_POST['waive']));
@@ -250,7 +250,7 @@ if (isset($_GET['id'])) {
           <select name="subscription_status"><?php foreach (['unpaid' => 'Unpaid / awaiting confirmation', 'active' => 'Active (paid up)', 'arrears' => 'In arrears'] as $k => $l): ?><option value="<?= $k ?>"<?= $m['subscription_status'] === $k ? ' selected' : '' ?>><?= $l ?></option><?php endforeach; ?></select></label>
         <label>Paid up to <input type="date" name="paid_until" value="<?= e($m['paid_until']) ?>"></label>
       </div>
-      <p class="meta" style="margin:0">Leave "Paid up to" blank for lifetime categories.<?= $m['membership_id'] ? ' The issued ID keeps its original category code.' : '' ?></p>
+      <p class="meta" style="margin:0">Subscriptions end on 31 December: any date is saved as 31 December of that year. Leave "Paid up to" blank for lifetime categories.<?= $m['membership_id'] ? ' The issued ID keeps its original category code.' : '' ?></p>
       <label>Chapter <select name="chapter_id"><?php foreach ($chapters as $k => $l): ?><option value="<?= e($k) ?>"<?= (string) $m['chapter_id'] === (string) $k ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select></label>
       <label>Internal notes <span class="hint">(never shown to the member)</span><textarea name="admin_notes" rows="3"><?= e($m['admin_notes']) ?></textarea></label>
       <?php $ownRecord = (int) $m['id'] === (int) $admin['id']; ?>

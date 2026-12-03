@@ -79,7 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $uid = (int) $pdo->lastInsertId();
         $cn = strtolower(trim($r['chapter'] ?? ''));
         $cid = $chapterByName[$cn] ?? $chapterByName[$cn . ' chapter'] ?? null;
-        $paid = preg_match('/^\d{4}-\d{2}-\d{2}$/', $r['paid_until'] ?? '') ? $r['paid_until'] : null;
+        $paid = preg_match('/^\d{4}-\d{2}-\d{2}$/', $r['paid_until'] ?? '') ? year_end($r['paid_until']) : null;
         q('INSERT INTO member_profiles (user_id, member_no, category, subscription_status, paid_until, phone, college, programme, graduation_year, chapter_id, directory_consent, admin_notes) VALUES (?,?,?,?,?,?,?,?,?,?,0,?)',
             [$uid, next_member_no(), $cat, $paid ? 'active' : 'unpaid', $paid, mb_substr(trim($r['phone'] ?? ''), 0, 40), mb_substr(trim($r['college'] ?? ''), 0, 150), mb_substr(trim($r['programme'] ?? ''), 0, 150), $year ?: null, $cid, 'Imported from CSV by ' . $me['full_name'] . '.']);
         if ($cid) {

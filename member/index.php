@@ -15,7 +15,8 @@ $news = $member ? q("SELECT title, slug, category, published_at FROM news WHERE 
 $fields = ['phone', 'address', 'location', 'nationality', 'college', 'programme', 'graduation_year', 'employment_status', 'profession', 'bio', 'photo', 'chapter_id'];
 $filled = count(array_filter($fields, fn($f) => !empty($p[$f])));
 $pct = (int) round($filled / count($fields) * 100);
-$renewDue = $card['state'] === 'expired' || ($card['until'] && $card['until'] <= date('Y-m-d', strtotime('+30 days')));
+// Only ordinary members renew.
+$renewDue = $card['state'] === 'expired' || (($p['category'] ?? 'ordinary') === 'ordinary' && $card['until'] && $card['until'] <= date('Y-m-d', strtotime('+30 days')));
 $subLabel = ['unpaid' => 'Awaiting confirmation', 'active' => 'Active', 'arrears' => 'In arrears'][$p['subscription_status'] ?? 'unpaid'];
 $payBadge = ['pending' => ['Pending', 'warn'], 'verified' => ['Verified', ''], 'rejected' => ['Rejected', 'bad']];
 

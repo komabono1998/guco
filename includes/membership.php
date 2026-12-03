@@ -48,9 +48,17 @@ function make_membership_id(string $category, int $memberNo): string
     return 'GUCO/' . (CATEGORY_CODES[$category] ?? 'MEM') . '/' . date('Y') . '/' . str_pad((string) $memberNo, 6, '0', STR_PAD_LEFT);
 }
 
+/** Subscriptions and cards end on 31 December: the end of the year the given date falls in. */
+function year_end(?string $date): ?string
+{
+    $t = $date ? strtotime($date) : false;
+    return $t ? date('Y', $t) . '-12-31' : null;
+}
+
 /**
  * Card state for a user+profile row: none | valid | expired | revoked.
- * Ordinary members hold a card valid to the end of their paid subscription; other categories are lifetime.
+ * Every card runs to 31 December. Ordinary members' cards end with the year they have paid for; the other categories
+ * never lapse, and their card simply shows the end of the current year.
  */
 function card_state(array $m): array
 {
@@ -61,13 +69,13 @@ function card_state(array $m): array
         return ['state' => 'none', 'label' => 'Not issued', 'until' => null];
     }
     if ($m['category'] === 'ordinary') {
-        $until = $m['paid_until'] ?? null;
-        if (($m['subscription_status'] ?? '') === 'arrears' || ($until && $until < date('Y-m-d'))) {
+        $until = year_end(($m['paid_until'] ?? null) ?: ($m['approved_at'] ?? null) ?: date('Y-m-d'));
+        if (($m['subscription_status'] ?? '') === 'arrears' || $until < date('Y-m-d')) {
             return ['state' => 'expired', 'label' => 'Expired - renewal due', 'until' => $until];
         }
         return ['state' => 'valid', 'label' => 'Valid', 'until' => $until];
     }
-    return ['state' => 'valid', 'label' => 'Valid', 'until' => null];
+    return ['state' => 'valid', 'label' => 'Valid', 'until' => year_end(date('Y-m-d'))];
 }
 
 /**
@@ -211,6 +219,9 @@ function approve_member(int $userId, bool $waive): ?string
     $no = (int) $m['member_no'] ?: next_member_no();
     $mid = $m['membership_id'] ?: make_membership_id($m['category'], $no);
     q("UPDATE users SET status = 'approved' WHERE id = ?", [$userId]);
+    if ($m['category'] === 'ordinary' && !$m['paid_until']) {
+        q('UPDATE member_profiles SET paid_until = ? WHERE user_id = ?', [year_end(date('Y-m-d')), $userId]);
+    }
     q("UPDATE member_profiles SET member_no = ?, membership_id = ?, approved_at = COALESCE(approved_at, NOW()),
         card_status = 'active', card_issued_at = COALESCE(card_issued_at, NOW()), card_revoked_at = NULL, card_revoke_reason = NULL WHERE user_id = ?",
         [$no, $mid, $userId]);
@@ -258,14 +269,23 @@ function delete_member_account(int $userId): ?string
     return null;
 }
 
-/** Default end of subscription cover for a payment: one year for ordinary members, none (lifetime) otherwise. */
+/**
+ * Default end of subscription cover for a payment: 31 December of the year it was paid, or of the following year for
+ * a renewal when that year is already covered. None for the categories that never lapse.
+ */
 function default_paid_until(array $payment, string $category): ?string
 {
     if ($category !== 'ordinary') {
         return null;
     }
-    $from = $payment['paid_on'] ?: date('Y-m-d');
-    return date('Y-m-d', strtotime($from . ' +1 year'));
+    $until = year_end($payment['paid_on'] ?: date('Y-m-d'));
+    if (($payment['purpose'] ?? '') === 'renewal') {
+        $have = (string) q('SELECT paid_until FROM member_profiles WHERE user_id = ?', [$payment['user_id']])->fetchColumn();
+        if ($have >= $until) {
+            $until = ((int) $until + 1) . '-12-31';
+        }
+    }
+    return $until;
 }
 
 /** Verifies or rejects a member payment; a verified registration/renewal activates the subscription. */
@@ -279,7 +299,7 @@ function decide_payment(int $paymentId, string $decision, ?string $paidUntil, st
     q('UPDATE member_payments SET status = ?, admin_note = ?, verified_by = ?, verified_at = NOW() WHERE id = ?',
         [$decision, mb_substr($note, 0, 300), $me['id'], $paymentId]);
     if ($decision === 'verified' && in_array($pay['purpose'], ['registration', 'renewal'], true)) {
-        q("UPDATE member_profiles SET subscription_status = 'active', paid_until = ? WHERE user_id = ?", [$paidUntil ?: null, $pay['user_id']]);
+        q("UPDATE member_profiles SET subscription_status = 'active', paid_until = ? WHERE user_id = ?", [year_end($paidUntil), $pay['user_id']]);
     }
     notify((int) $pay['user_id'], $decision === 'verified' ? 'Payment verified' : 'Payment not verified', 'UGX ' . number_format((float) $pay['amount']) . ($note !== '' ? ": $note" : ''), 'member/payments.php');
     audit($decision === 'verified' ? 'verify_payment' : 'reject_payment', "payment $paymentId, user {$pay['user_id']}, UGX " . number_format((float) $pay['amount']));

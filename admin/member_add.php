@@ -56,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             q('INSERT INTO users (full_name, email, password_hash) VALUES (?,?,?)', [$name, $email, password_hash($pass, PASSWORD_DEFAULT)]);
             $uid = (int) $pdo->lastInsertId();
         }
-        $paidUntil = ($_POST['paid_until'] ?? '') ?: null;
+        $paidUntil = year_end($_POST['paid_until'] ?? null);
         $staff = $type === 'staff';
         q('INSERT INTO member_profiles (user_id, member_no, category, member_type, subscription_status, paid_until, phone, college, programme, graduation_year, chapter_id, directory_consent, admin_notes,
               staff_joined_on, staff_position, staff_department, staff_no, staff_terms, staff_status, employer, profession)
@@ -146,7 +146,7 @@ admin_header('Add a member', 'Create a member account on behalf of someone, with
       <label>Course / programme <input name="programme" value="<?= e($_POST['programme'] ?? '') ?>"></label>
       <label>Graduation year <input type="number" name="graduation_year" min="1990" max="<?= (int) date('Y') + 1 ?>" value="<?= e($_POST['graduation_year'] ?? '') ?>"></label>
     </div>
-    <label>Subscription paid up to <span class="hint">(optional; marks the subscription active, for ordinary members)</span><input type="date" name="paid_until"></label>
+    <label>Subscription paid up to <span class="hint">(optional; for ordinary members. Saved as 31 December of the year chosen)</span><input type="date" name="paid_until"></label>
   </fieldset>
   <fieldset><legend>Options</legend>
     <label class="check"><input type="checkbox" name="approve" checked> Approve now and issue the Membership ID (recorded as approved without a payment on file)</label>

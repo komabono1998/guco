@@ -456,7 +456,7 @@ $csYear = date('Y');
                 <div class="cs-cat" id="csCat">Ordinary / Full Member</div>
                 <div class="cs-row cs-wide"><span>Membership ID</span><b class="cs-mono" id="csId">GUCO/ORD/<?= e($csYear) ?>/000123</b></div>
                 <div class="cs-row"><span>Member since</span><b><?= e(date('M Y')) ?></b></div>
-                <div class="cs-row"><span>Valid until</span><b id="csUntil">Renew yearly</b></div>
+                <div class="cs-row"><span>Valid until</span><b id="csUntil">31 December <?= date('Y') ?></b></div>
               </div>
               <div class="cs-qr"><?= $mockQr ?><small>Scan to verify</small></div>
             </div>
@@ -484,10 +484,10 @@ $csYear = date('Y');
 
     <div class="cs-tools">
       <div class="cs-cats" role="group" aria-label="Choose a membership category">
-        <button type="button" data-c="founder" data-l="Founder Member" data-u="Lifetime" data-code="FDR">Founder</button>
-        <button type="button" class="on" data-c="ordinary" data-l="Ordinary / Full Member" data-u="Renew yearly" data-code="ORD" aria-pressed="true">Ordinary</button>
-        <button type="button" data-c="honorary" data-l="Honorary Member" data-u="Lifetime" data-code="HON">Honorary</button>
-        <button type="button" data-c="life" data-l="Life Member" data-u="Lifetime" data-code="LIF">Life</button>
+        <button type="button" data-c="founder" data-l="Founder Member" data-u="31 December <?= date('Y') ?>" data-code="FDR">Founder</button>
+        <button type="button" class="on" data-c="ordinary" data-l="Ordinary / Full Member" data-u="31 December <?= date('Y') ?>" data-code="ORD" aria-pressed="true">Ordinary</button>
+        <button type="button" data-c="honorary" data-l="Honorary Member" data-u="31 December <?= date('Y') ?>" data-code="HON">Honorary</button>
+        <button type="button" data-c="life" data-l="Life Member" data-u="31 December <?= date('Y') ?>" data-code="LIF">Life</button>
       </div>
       <div class="cs-fields">
         <label class="cs-field"><span>Preview with your name</span><input type="text" id="csInput" maxlength="34" placeholder="Type your name" autocomplete="off"></label>
