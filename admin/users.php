@@ -10,10 +10,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $name = trim($_POST['full_name'] ?? '');
         $email = strtolower(trim($_POST['email'] ?? ''));
         $role = $_POST['role'] ?? '';
-        if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($_POST['password'] ?? '') < 8 || !isset($roleOptions[$role])) {
-            flash('Enter a name, valid email, role and a password of at least 8 characters.', 'error');
-        } elseif (q('SELECT 1 FROM users WHERE email = ?', [$email])->fetch()) {
-            flash('That email already exists.', 'error');
+        $have = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !isset($roleOptions[$role])) {
+            flash('Enter a valid email and choose a role.', 'error');
+        } elseif ($have) {
+            // The person already has an account (for example as a member): the same account gets the staff role.
+            if ($role === 'member' || $have['role'] !== 'member') {
+                flash("$email already has an account as " . ROLE_LABELS[$have['role']] . '. Change the role in the table below.', 'error');
+            } elseif ($have['status'] === 'rejected') {
+                flash("$email has a rejected application. Set its status in the table below first.", 'error');
+            } elseif (needs_email_code($have)) {
+                // Otherwise someone who registered with another person's address would receive that person's role.
+                flash("$email has not confirmed the email address yet. Ask them to log in and enter the code, then try again.", 'error');
+            } else {
+                q('UPDATE users SET role = ? WHERE id = ?', [$role, $have['id']]);
+                audit('update_user', "$email: member given role=$role");
+                flash($have['full_name'] . ' is now ' . ROLE_LABELS[$role] . ' and stays a member. They sign in with the password they already have.'
+                    . ($have['status'] === 'pending' ? ' Staff access starts once their membership application is approved.' : ''));
+            }
+        } elseif ($name === '' || strlen($_POST['password'] ?? '') < 8) {
+            flash('A new account needs a name and a temporary password of at least 8 characters.', 'error');
         } else {
             q("INSERT INTO users (full_name, email, password_hash, role, status) VALUES (?,?,?,?,'approved')", [$name, $email, password_hash($_POST['password'], PASSWORD_DEFAULT), $role]);
             q('INSERT INTO member_profiles (user_id) VALUES (?)', [db()->lastInsertId()]);
@@ -52,14 +68,15 @@ $rows = q("SELECT id, full_name, email, role, status FROM users ORDER BY role = 
 admin_header('Users & roles');
 ?>
 <h2>Create a staff account</h2>
+<p class="meta">If the person is already a member, enter their email and choose the role: the same account becomes both. Name and password are not needed then.</p>
 <form method="post" class="stack">
   <?= csrf_field() ?><input type="hidden" name="create" value="1">
   <div class="cols">
-    <label>Full name <input name="full_name" required></label>
+    <label>Full name <input name="full_name"></label>
     <label>Email <input type="email" name="email" required></label>
   </div>
   <div class="cols">
-    <label>Temporary password <input type="text" name="password" required minlength="8"></label>
+    <label>Temporary password <input type="text" name="password" minlength="8"></label>
     <label>Role <select name="role"><?php foreach ($roleOptions as $k => $l): ?><option value="<?= $k ?>"><?= e($l) ?></option><?php endforeach; ?></select></label>
   </div>
   <button>Create account</button>

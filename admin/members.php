@@ -8,6 +8,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id = (int) ($_POST['id'] ?? 0);
     $user = q('SELECT * FROM users WHERE id = ?', [$id])->fetch();
     $action = $_POST['action'] ?? '';
+    // Rejecting or resetting a staff account would affect admin access: that is done under Users & roles.
+    if ($user && $user['role'] !== 'member' && in_array($action, ['reject', 'reset_password', 'delete'], true)) {
+        flash('This is also a staff account. Manage its sign-in under Users & roles.', 'error');
+        redirect('admin/members.php?id=' . $id);
+    }
     if ($user && $id !== (int) $admin['id']) {
         if ($action === 'delete') {
             if ($err = delete_member_account($id)) {
@@ -65,7 +70,9 @@ $cardF = $_GET['card'] ?? '';
 $search = trim($_GET['q'] ?? '');
 $where = '1=1';
 $args = [];
-if (in_array($statusF, ['pending', 'approved', 'rejected'], true)) {
+if ($statusF === 'pending') {
+    $where .= ' AND ' . AWAITING_MEMBERSHIP;
+} elseif (in_array($statusF, ['approved', 'rejected'], true)) {
     $where .= ' AND u.status = ?';
     $args[] = $statusF;
 }
@@ -132,6 +139,7 @@ if (isset($_GET['id'])) {
     <div class="mr-badges">
       <span class="badge <?= $statusBadge ?>"><?= e(ucfirst($m['status'])) ?></span>
       <span class="badge"><?= ($m['member_type'] ?? 'alumni') === 'staff' ? 'Staff' : 'Alumni' ?></span>
+      <?php if ($m['role'] !== 'member'): ?><span class="badge"><?= e(ROLE_LABELS[$m['role']]) ?></span><?php if ($m['member_no'] && !$m['membership_id']): ?><span class="badge warn">Membership to approve</span><?php endif; ?><?php endif; ?>
       <?php if ($existing): ?><span class="badge">Existing GUCO member</span><?php endif; ?>
       <?php if (!empty($m['pay_later']) && !$pays): ?><span class="badge warn">Will pay later</span><?php endif; ?>
       <?php if ($duplicate): ?><span class="badge bad">Possible duplicate</span><?php endif; ?>
@@ -248,12 +256,14 @@ if (isset($_GET['id'])) {
       <?php endif; ?>
       <div class="row-actions">
         <button class="secondary" name="action" value="save">Save changes</button>
-        <button class="secondary" name="action" value="reset_password" onclick="return confirm('Generate a new temporary password for this member?')">Reset password</button>
+        <?php if ($m['role'] === 'member'): ?><button class="secondary" name="action" value="reset_password" onclick="return confirm('Generate a new temporary password for this member?')">Reset password</button><?php endif; ?>
       </div>
+      <?php if ($m['role'] !== 'member'): ?><p class="meta" style="margin:0">Also a staff account: password and access are managed under Users &amp; roles.</p><?php else: ?>
       <div class="mr-danger">
         <?php if ($m['status'] !== 'rejected'): ?><button class="danger" name="action" value="reject" onclick="return confirm('Reject this application?')">Reject application</button><?php endif; ?>
         <?php if ((int) $m['id'] !== (int) $admin['id']): ?><button class="danger" name="action" value="delete" onclick="return confirm('Permanently delete this account, profile, payments and uploaded files? This cannot be undone. The person will be able to register afresh.')">Delete &amp; allow fresh registration</button><?php endif; ?>
       </div>
+      <?php endif; ?>
     </form>
 
     <?php if ($m['membership_id']): ?>

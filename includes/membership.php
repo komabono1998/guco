@@ -181,6 +181,19 @@ function member_avatar(array $m, string $class = 'avatar'): string
     return '<span class="' . e($class) . ' initials" role="img" aria-label="' . e($m['full_name'] ?? '') . '">' . e(mb_substr($ini, 0, 2)) . '</span>';
 }
 
+/*
+ * One email is one account, and the same account can be both staff (admin) and a member.
+ * A staff account is already "approved", so its application counts as waiting until the Membership ID is issued.
+ */
+const AWAITING_MEMBERSHIP = "(u.status = 'pending' OR (u.role <> 'member' AND u.status = 'approved' AND p.member_no IS NOT NULL AND p.membership_id IS NULL))";
+
+/** A staff account that has no membership yet, so one can be added to it. */
+function can_add_membership(?array $u): bool
+{
+    return $u && $u['role'] !== 'member' && $u['status'] !== 'rejected'
+        && !q('SELECT 1 FROM member_profiles WHERE user_id = ? AND member_no IS NOT NULL', [$u['id']])->fetch();
+}
+
 /**
  * Approves an application: issues the membership ID and activates the card.
  * Returns an error string, or null on success. A verified payment is required unless $waive is true.

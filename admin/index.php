@@ -48,7 +48,7 @@ if (can('members')) {
     $pendingApps = q("SELECT u.id, u.full_name, u.email, u.created_at, p.member_no, p.category, p.pay_later, p.admin_notes,
             (SELECT COUNT(*) FROM member_payments mp WHERE mp.user_id = u.id AND mp.status = 'pending') AS pay_pending,
             (SELECT COUNT(*) FROM member_payments mp WHERE mp.user_id = u.id AND mp.status = 'verified') AS pay_ok
-        FROM users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE u.status = 'pending' ORDER BY u.created_at, u.id")->fetchAll();
+        FROM users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE " . AWAITING_MEMBERSHIP . " ORDER BY u.created_at, u.id")->fetchAll();
     $kpis[] = ['members.php?status=pending', 'Pending applications', $num(count($pendingApps)), $pendingApps ? 'Waiting for your review' : 'Nothing waiting', 'user-plus', ''];
     $total = $n("SELECT COUNT(*) FROM users WHERE role = 'member' AND status = 'approved'");
     $applied = $n("SELECT COUNT(*) FROM users WHERE role = 'member' AND created_at >= ?", [$monthStart]);
@@ -91,7 +91,7 @@ $add = function (string $perm, int $count, string $label, string $hint, string $
         $attention[] = [$count, $label, $hint, $href, $red];
     }
 };
-$add('members', $n("SELECT COUNT(*) FROM users WHERE status = 'pending'"), 'Membership applications to review', 'Check details and approve or decline', 'members.php?status=pending');
+$add('members', $n('SELECT COUNT(*) FROM users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE ' . AWAITING_MEMBERSHIP), 'Membership applications to review', 'Check details and approve or decline', 'members.php?status=pending');
 $add('payments', $n("SELECT COUNT(*) FROM member_payments WHERE status = 'pending'"), 'Payments waiting for verification', 'Open the proof of payment and verify', 'payments.php');
 $add('projects', $n("SELECT COUNT(*) FROM projects WHERE status IN ('submitted','under_review')"), 'Project proposals to review', 'Approve, request changes or decline', 'projects.php?status=submitted');
 $add('projects', $n("SELECT COUNT(*) FROM project_updates WHERE kind = 'mobilisation' AND verified = 0"), 'Project contributions to verify', 'Confirm funds reported by project leads', 'projects.php');

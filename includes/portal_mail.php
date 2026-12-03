@@ -120,7 +120,7 @@ function portal_welcome_mail(array $o): bool
         'Sign in with your email address: <strong>' . htmlspecialchars($o['email']) . '</strong>',
         $created && !empty($o['password'])
             ? 'Use this temporary password: <strong style="font-family:Consolas,monospace;background:#f1f5f2;padding:2px 8px;border-radius:6px">' . htmlspecialchars($o['password']) . '</strong>. Please change it straight away under My profile, Change password.'
-            : 'Enter the password you chose when you applied.',
+            : (($o['mode'] ?? '') === 'joined' ? 'Enter the password you already use for your account.' : 'Enter the password you chose when you applied.'),
         'Forgotten your password? Choose a new one here: <a href="' . htmlspecialchars($forgot) . '" style="color:#14532d">' . htmlspecialchars($forgot) . '</a>',
     ];
     $sections = [['title' => 'How to get into your portal', 'steps' => $steps]];

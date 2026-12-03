@@ -21,6 +21,12 @@ $pre = $claim ? [
     'phone' => (string) ($claim['phone'] ?? ''),
     'college' => !empty($claim['faculty']) && empty($claim['faculty_suggested']) ? (string) $claim['faculty'] : '',
 ] : [];
+// A signed-in staff member without a membership applies with the account they already have.
+$own = current_user();
+$joining = can_add_membership($own);
+if ($joining) {
+    $pre += ['full_name' => $own['full_name'], 'email' => $own['email']];
+}
 $f = fn($k) => e($_POST[$k] ?? ($pre[$k] ?? ''));
 $sel = fn($k, $v) => ($_POST[$k] ?? ($pre[$k] ?? ($k === 'category' ? ($_GET['category'] ?? '') : ''))) === (string) $v ? ' selected' : '';
 $fees = ['founder' => 'fee_founder', 'ordinary' => 'fee_ordinary', 'honorary' => 'fee_honorary', 'life' => 'fee_life'];
@@ -49,6 +55,9 @@ if ($open && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $name = trim($_POST['full_name'] ?? '');
     $email = strtolower(trim($_POST['email'] ?? ''));
     $pass = $_POST['password'] ?? '';
+    if ($joining) {
+        $email = strtolower($own['email']);
+    }
     $cat = $_POST['category'] ?? '';
     $year = (int) ($_POST['graduation_year'] ?? 0);
     $dob = $_POST['date_of_birth'] ?? '';
@@ -70,7 +79,7 @@ if ($open && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Your application could not be submitted. Please try again.';
     } elseif ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $error = 'Enter your full name and a valid email.';
-    } elseif (strlen($pass) < 8) {
+    } elseif (!$joining && strlen($pass) < 8) {
         $error = 'Password must be at least 8 characters.';
     } elseif (!isset(GENDER_LABELS[$gender]) || !$dobTs || $dobTs > strtotime('-18 years')) {
         $error = 'Enter your gender and date of birth. Membership is open to persons above 18 years (Article 5).';
@@ -94,13 +103,13 @@ if ($open && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Provide your payment details and upload proof of payment.';
     } elseif (empty($_POST['over18']) || empty($_POST['constitution']) || empty($_POST['consent'])) {
         $error = 'Please tick all the declarations.';
-    } elseif (q('SELECT 1 FROM users WHERE email = ?', [$email])->fetch()) {
-        $error = 'That email is already registered. Try logging in.';
+    } elseif (!$joining && q('SELECT 1 FROM users WHERE email = ?', [$email])->fetch()) {
+        $error = 'That email already has an account. Log in first (staff: use Admin login), then open this form again to add your membership.';
     }
 
     $dupes = [];
     if (!$error && !$claim && empty($_POST['confirm_new']) && empty($_POST['dupe_ok'])) {
-        $dupes = dedupe_candidates($name, trim($_POST['phone'] ?? ''));
+        $dupes = dedupe_candidates($name, trim($_POST['phone'] ?? ''), $joining ? (int) $own['id'] : 0);
         if ($dupes) {
             $error = 'We found a record that looks like yours. Please check it below before you continue.';
         }
@@ -122,8 +131,15 @@ if ($open && $_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $pdo = db();
         $pdo->beginTransaction();
-        q('INSERT INTO users (full_name, email, password_hash) VALUES (?,?,?)', [$name, $email, password_hash($pass, PASSWORD_DEFAULT)]);
-        $uid = (int) $pdo->lastInsertId();
+        if ($joining) {
+            // Same account: the password, role and status stay as they are.
+            $uid = (int) $own['id'];
+            q('UPDATE users SET full_name = ? WHERE id = ?', [$name, $uid]);
+            q('DELETE FROM member_profiles WHERE user_id = ? AND member_no IS NULL', [$uid]);
+        } else {
+            q('INSERT INTO users (full_name, email, password_hash) VALUES (?,?,?)', [$name, $email, password_hash($pass, PASSWORD_DEFAULT)]);
+            $uid = (int) $pdo->lastInsertId();
+        }
         $claimNow = $claim ? legacy_pending_claim() : null;
         $memNo = next_member_no();
         if ($claimNow && !q('SELECT 1 FROM member_profiles WHERE member_no = ?', [legacy_number($claimNow)])->fetch()) {
@@ -201,12 +217,14 @@ if ($open && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $pdo->commit();
         unset($_SESSION['legacy_claim']);
-        session_regenerate_id(true);
-        $_SESSION['uid'] = $uid;
+        if (!$joining) {
+            session_regenerate_id(true);
+            $_SESSION['uid'] = $uid;
+        }
         $memberNo = (int) q('SELECT member_no FROM member_profiles WHERE user_id = ?', [$uid])->fetchColumn();
         notify($uid, 'Welcome to GUCO', 'Your application was received. Track it, your payments and everything else from this portal.', 'member/');
         $mailed = portal_welcome_mail([
-            'mode' => 'applied', 'name' => $name, 'email' => $email,
+            'mode' => $joining ? 'joined' : 'applied', 'name' => $name, 'email' => $email,
             'facts' => array_filter([
                 'GUCO No.' => $claimNow ? $claimNow['guco_no'] . ' (your existing number, kept)' : $gucoNo . ' (your new number)',
                 'Member no.' => member_no_label($memberNo), 'Member type' => MEMBER_TYPES[$type] ?? '', 'Category' => CATEGORY_LABELS[$cat] ?? '', 'Status' => 'Pending approval',
@@ -290,8 +308,12 @@ require __DIR__ . '/includes/header.php';
 
   <fieldset><legend>Account</legend>
     <div class="cols">
-      <label>Email address * <input type="email" name="email" required autocomplete="email" value="<?= $f('email') ?>"></label>
-      <label>Password * <span class="hint">(at least 8 characters)</span> <input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
+      <label>Email address * <input type="email" name="email" required autocomplete="email" value="<?= $f('email') ?>"<?= $joining ? ' readonly' : '' ?>></label>
+      <?php if ($joining): ?>
+        <p class="meta">You are signed in, so your membership is added to this account. Your password stays the same.</p>
+      <?php else: ?>
+        <label>Password * <span class="hint">(at least 8 characters)</span> <input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
+      <?php endif; ?>
     </div>
   </fieldset>
 

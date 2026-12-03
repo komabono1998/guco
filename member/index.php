@@ -29,7 +29,9 @@ $next = [
 ];
 portal_header('Dashboard');
 ?>
-<?php if ($card['state'] === 'revoked'): ?>
+<?php if (can_add_membership($me)): ?>
+  <div class="notice"><strong>You do not have a membership on this account yet.</strong> <a href="<?= url('register.php') ?>">Apply for membership</a>, or <a href="<?= url('claim.php') ?>">find your record</a> if you hold a GUCO number.</div>
+<?php elseif ($card['state'] === 'revoked'): ?>
   <div class="notice bad"><strong>Your membership card has been revoked.</strong> <?= e($p['card_revoke_reason'] ?? '') ?> Member-only features are unavailable. <a href="support.php">Contact the Secretariat</a>.</div>
 <?php elseif (!$approved && !empty($p['pay_later']) && !$payments): ?>
   <div class="notice"><strong>Your application is in, and your payment is still to come.</strong> Pay through the approved channel, then <a href="payments.php#renew">upload your proof of payment</a>. Your membership is approved once the payment is verified.</div>

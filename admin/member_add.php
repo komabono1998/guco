@@ -17,6 +17,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $joined = trim($_POST['staff_joined_on'] ?? '');
     $joinedTs = $joined !== '' ? strtotime($joined) : false;
     $error = null;
+    $have = q('SELECT * FROM users WHERE email = ?', [$email])->fetch() ?: null;
+    $joining = can_add_membership($have);
     if ($type === 'staff' && (!$joinedTs || $joinedTs > time() || $joinedTs < strtotime('1950-01-01'))) {
         $error = 'Enter the date the staff member joined Gulu University.';
     } elseif ($type === 'staff' && (trim($_POST['staff_position'] ?? '') === '' || trim($_POST['staff_department'] ?? '') === '')) {
@@ -29,11 +31,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'A password you type must be at least 8 characters, or leave it blank to generate one.';
     } elseif ($year && ($year < 1990 || $year > (int) date('Y') + 1)) {
         $error = 'Enter a valid graduation year or leave it blank.';
-    } elseif (q('SELECT 1 FROM users WHERE email = ?', [$email])->fetch()) {
-        $error = 'An account with that email already exists.';
+    } elseif ($have && !$joining) {
+        $error = 'That email already belongs to a member. Find them under Members.';
     }
     if (!$error && empty($_POST['confirm_dupe'])) {
-        $similar = dedupe_candidates($name, trim($_POST['phone'] ?? ''));
+        $similar = dedupe_candidates($name, trim($_POST['phone'] ?? ''), $joining ? (int) $have['id'] : 0);
         if ($similar) {
             $error = 'Similar records already exist: ' . dedupe_note($similar) . '. If this is a different person, tick "Add anyway" and save again.';
             $showDupeBox = true;
@@ -42,11 +44,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($error) {
         flash($error, 'error');
     } else {
-        $pass = $generate ? temp_password() : $pass;
+        // An existing staff account keeps its own password.
+        $pass = $joining ? '' : ($generate ? temp_password() : $pass);
         $pdo = db();
         $pdo->beginTransaction();
-        q('INSERT INTO users (full_name, email, password_hash) VALUES (?,?,?)', [$name, $email, password_hash($pass, PASSWORD_DEFAULT)]);
-        $uid = (int) $pdo->lastInsertId();
+        if ($joining) {
+            $uid = (int) $have['id'];
+            q('UPDATE users SET full_name = ? WHERE id = ?', [$name, $uid]);
+            q('DELETE FROM member_profiles WHERE user_id = ? AND member_no IS NULL', [$uid]);
+        } else {
+            q('INSERT INTO users (full_name, email, password_hash) VALUES (?,?,?)', [$name, $email, password_hash($pass, PASSWORD_DEFAULT)]);
+            $uid = (int) $pdo->lastInsertId();
+        }
         $paidUntil = ($_POST['paid_until'] ?? '') ?: null;
         $staff = $type === 'staff';
         q('INSERT INTO member_profiles (user_id, member_no, category, member_type, subscription_status, paid_until, phone, college, programme, graduation_year, chapter_id, directory_consent, admin_notes,
@@ -76,12 +85,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $emailed = false;
         if (!empty($_POST['send_email'])) {
             $emailed = portal_welcome_mail([
-                'mode' => 'created', 'name' => $name, 'email' => $email, 'password' => $pass,
+                'mode' => $joining ? 'joined' : 'created', 'name' => $name, 'email' => $email, 'password' => $pass,
                 'facts' => array_filter(['Member type' => MEMBER_TYPES[$type] ?? '', 'Category' => CATEGORY_LABELS[$cat] ?? '', 'Membership ID' => (string) $mid]),
                 'next' => [$mid ? 'Your membership is approved. You can view your card in the portal.' : 'The Secretariat will confirm your membership and issue your Membership ID.'],
             ]);
         }
-        $created = ['id' => $uid, 'name' => $name, 'email' => $email, 'password' => $pass, 'generated' => $generate, 'mid' => $mid, 'emailed' => $emailed, 'sent' => !empty($_POST['send_email'])];
+        $created = ['id' => $uid, 'name' => $name, 'email' => $email, 'password' => $pass, 'generated' => $generate, 'mid' => $mid, 'emailed' => $emailed, 'sent' => !empty($_POST['send_email']), 'joined' => $joining];
     }
 }
 admin_header('Add a member', 'Create a member account on behalf of someone, with or without immediate approval');
@@ -89,9 +98,11 @@ admin_header('Add a member', 'Create a member account on behalf of someone, with
 <p><a href="<?= url('admin/members.php') ?>">&larr; All members</a></p>
 <?php if ($created): ?>
   <div class="card accent" style="max-width:720px;margin-bottom:20px">
-    <h3 style="margin-top:0">Account created for <?= e($created['name']) ?></h3>
+    <h3 style="margin-top:0"><?= $created['joined'] ? 'Membership added to the staff account of' : 'Account created for' ?> <?= e($created['name']) ?></h3>
     <p><strong>Login email:</strong> <?= e($created['email']) ?><br>
-       <strong>Password:</strong> <code style="font-size:1.1rem;background:#f3f6fa;padding:2px 8px;border-radius:6px"><?= e($created['password']) ?></code> <span class="meta">(shown once, so note it down)</span><br>
+       <?php if ($created['joined']): ?><strong>Password:</strong> unchanged, the one they already use<br>
+       <?php else: ?><strong>Password:</strong> <code style="font-size:1.1rem;background:#f3f6fa;padding:2px 8px;border-radius:6px"><?= e($created['password']) ?></code> <span class="meta">(shown once, so note it down)</span><br>
+       <?php endif; ?>
        <strong>Member portal:</strong> <?= e(absolute_url('member/login.php')) ?><?= $created['mid'] ? '<br><strong>Membership ID:</strong> <span class="mono">' . e($created['mid']) . '</span>' : '<br><span class="meta">Application is pending: review it to approve and issue the ID.</span>' ?></p>
     <?php if ($created['sent']): ?><p class="meta"><?= $created['emailed'] ? 'A welcome email was sent.' : 'The welcome email could not be delivered (see the Mail log). Share the details above with the member directly.' ?></p><?php endif; ?>
     <p><a class="btn" href="members.php?id=<?= (int) $created['id'] ?>">Open member record</a> <a class="btn secondary" href="member_add.php">Add another member</a></p>
