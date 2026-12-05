@@ -215,6 +215,9 @@ function member_avatar(array $m, string $class = 'avatar'): string
  */
 const AWAITING_MEMBERSHIP = "(u.status = 'pending' OR (u.role <> 'member' AND u.status = 'approved' AND p.member_no IS NOT NULL AND p.membership_id IS NULL))";
 
+/* Accounts listed under Members: ordinary accounts, and staff who also hold or have applied for a membership. */
+const MEMBER_ACCOUNTS = "(u.role = 'member' OR p.member_no IS NOT NULL OR p.membership_id IS NOT NULL)";
+
 /** A staff account that has no membership yet, so one can be added to it. */
 function can_add_membership(?array $u): bool
 {

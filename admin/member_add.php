@@ -5,6 +5,12 @@ $chapters = ['' => 'No chapter yet'] + q('SELECT id, name FROM chapters ORDER BY
 
 $created = null;
 $showDupeBox = false;
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && !empty($_GET['user'])) {
+    $who = q('SELECT * FROM users WHERE id = ?', [(int) $_GET['user']])->fetch() ?: null;
+    if (can_add_membership($who)) {
+        $_POST = ['full_name' => $who['full_name'], 'email' => $who['email']];
+    }
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $name = trim($_POST['full_name'] ?? '');

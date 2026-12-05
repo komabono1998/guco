@@ -100,6 +100,28 @@ function email_code_check(?array $u, string $purpose, string $input): array
     return [false, 'That code is not correct or has expired. Check the latest email, or ask for a new code.'];
 }
 
+/**
+ * An administrator's "Reset password" button: the account holder gets a code by email and chooses the new password,
+ * so the administrator never sees it. Shows the outcome as a message.
+ */
+function admin_send_reset(array $u): void
+{
+    if (!email_codes_ready()) {
+        flash('Run Admin > Database updates first.', 'error');
+        return;
+    }
+    [$sent, $msg] = email_code_send($u, 'reset', true);
+    audit('admin_password_reset', $u['email'] . ($sent ? '' : ' (not sent)'));
+    if ($sent) {
+        $msg = "A reset code was emailed to {$u['email']}. It works for " . EMAIL_CODE_ADMIN_RESET_MINUTES . ' minutes. Ask them to enter it at ' . absolute_url('reset.php') . ' with their email address and a new password.';
+        if (config('dev_mode') && !empty($_SESSION['dev_code'])) {
+            $msg .= ' Development mode code: ' . $_SESSION['dev_code'];
+            unset($_SESSION['dev_code']);
+        }
+    }
+    flash($msg, $sent ? 'success' : 'error');
+}
+
 function email_mark_verified(int $uid): void
 {
     q('UPDATE users SET email_verified_at = COALESCE(email_verified_at, NOW()) WHERE id = ?', [$uid]);

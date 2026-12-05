@@ -149,6 +149,26 @@ function admin_crumb(string $file): array
     return ['', ''];
 }
 
+/** The two account lists. One person can be on both: membership is set up on one, the admin role on the other. */
+function account_tabs(string $here): void
+{
+    $tabs = [];
+    if (can('members')) {
+        $tabs['members'] = ['members.php', 'Members', (int) q('SELECT COUNT(*) FROM users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE ' . MEMBER_ACCOUNTS)->fetchColumn()];
+    }
+    if (can('users')) {
+        $tabs['admins'] = ['users.php', 'Admins & staff', (int) q("SELECT COUNT(*) FROM users WHERE role <> 'member'")->fetchColumn()];
+    }
+    if (count($tabs) < 2) {
+        return;
+    }
+    echo '<nav class="tabs" aria-label="Account lists">';
+    foreach ($tabs as $key => [$page, $label, $n]) {
+        echo '<a href="' . e(url('admin/' . $page)) . '"' . ($key === $here ? ' aria-current="page"' : '') . '>' . e($label) . ' (' . $n . ')</a>';
+    }
+    echo '</nav>';
+}
+
 /**
  * Admin chrome: top bar with search and quick-create, dark grouped sidebar with badges,
  * page title with breadcrumb. Closed by admin_footer().

@@ -40,20 +40,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id = (int) ($_POST['id'] ?? 0);
         $u = q('SELECT * FROM users WHERE id = ?', [$id])->fetch();
         if (isset($_POST['reset_password'])) {
-            // The administrator never sees or sets the password: the account holder gets a code by email.
-            if (!email_codes_ready()) {
-                flash('Run Admin > Database updates first.', 'error');
-            } elseif ($u && $id !== (int) $admin['id'] && ($isSuper || $u['role'] !== 'super_admin')) {
-                [$sent, $msg] = email_code_send($u, 'reset', true);
-                audit('admin_password_reset', $u['email'] . ($sent ? '' : ' (not sent)'));
-                if ($sent) {
-                    $msg = "A reset code was emailed to {$u['email']}. It works for " . EMAIL_CODE_ADMIN_RESET_MINUTES . ' minutes. Ask them to enter it at ' . absolute_url('reset.php') . ' with their email address and a new password.';
-                    if (config('dev_mode') && !empty($_SESSION['dev_code'])) {
-                        $msg .= ' Development mode code: ' . $_SESSION['dev_code'];
-                        unset($_SESSION['dev_code']);
-                    }
-                }
-                flash($msg, $sent ? 'success' : 'error');
+            if ($u && $id !== (int) $admin['id'] && ($isSuper || $u['role'] !== 'super_admin')) {
+                admin_send_reset($u);
             }
         } elseif ($u && $id !== (int) $admin['id'] && isset($roleOptions[$_POST['role'] ?? '']) && ($isSuper || $u['role'] !== 'super_admin')) {
             $status = in_array($_POST['status'] ?? '', ['pending', 'approved', 'rejected'], true) ? $_POST['status'] : $u['status'];
@@ -64,11 +52,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     redirect('admin/users.php');
 }
-$rows = q("SELECT id, full_name, email, role, status FROM users ORDER BY role = 'member', full_name")->fetchAll();
+$rows = q("SELECT u.id, u.full_name, u.email, u.role, u.status, p.member_no, p.membership_id FROM users u
+    LEFT JOIN member_profiles p ON p.user_id = u.id WHERE u.role <> 'member' ORDER BY u.full_name")->fetchAll();
+// "Member" is not a role to create here; on an existing row it takes the admin role away.
+$staffRoles = array_diff_key($roleOptions, ['member' => 0]);
+$seesMembers = can('members');
 admin_header('Users & roles');
+account_tabs('admins');
 ?>
-<h2>Create a staff account</h2>
-<p class="meta">If the person is already a member, enter their email and choose the role: the same account becomes both. Name and password are not needed then.</p>
+<h2>Add an admin or staff account</h2>
+<p class="meta">If the person is already a member, enter their email and choose the role: the same account becomes both, and they stay on the Members tab too. Name and password are not needed then.</p>
 <form method="post" class="stack">
   <?= csrf_field() ?><input type="hidden" name="create" value="1">
   <div class="cols">
@@ -77,30 +70,36 @@ admin_header('Users & roles');
   </div>
   <div class="cols">
     <label>Temporary password <input type="text" name="password" minlength="8"></label>
-    <label>Role <select name="role"><?php foreach ($roleOptions as $k => $l): ?><option value="<?= $k ?>"><?= e($l) ?></option><?php endforeach; ?></select></label>
+    <label>Role <select name="role" required><option value="">Choose a role</option><?php foreach ($staffRoles as $k => $l): ?><option value="<?= $k ?>"><?= e($l) ?></option><?php endforeach; ?></select></label>
   </div>
   <button>Create account</button>
 </form>
-<h2>All accounts</h2>
+<h2>Admins &amp; staff</h2>
 <?php if (!email_codes_ready()): ?><p class="flash error">Password reset buttons appear after <a href="database.php">Database updates</a> has run.</p>
 <?php else: ?><p class="meta">Reset password emails the person a 6-digit code so they can choose a new password. You never see it.</p><?php endif; ?>
 <div class="table-wrap"><table>
-  <tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr>
-  <?php foreach ($rows as $r): ?>
+  <tr><th>Name</th><th>Role</th><th>Status</th><th>Membership</th><th></th></tr>
+  <?php foreach ($rows as $r): $mine = (int) $r['id'] === (int) $admin['id']; ?>
   <tr>
-    <td><form method="post" id="u<?= (int) $r['id'] ?>"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $r['id'] ?>"></form><?= e($r['full_name']) ?></td><td><?= e($r['email']) ?></td>
-    <?php if ((int) $r['id'] === (int) $admin['id']): ?>
-      <td><?= e(ROLE_LABELS[$r['role']]) ?> (you)</td><td><?= e($r['status']) ?></td><td></td>
+    <td><form method="post" id="u<?= (int) $r['id'] ?>"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $r['id'] ?>"></form><?= e($r['full_name']) ?><br><span class="meta"><?= e($r['email']) ?></span></td>
+    <?php if ($mine): ?>
+      <td><?= e(ROLE_LABELS[$r['role']]) ?> (you)</td><td><?= e($r['status']) ?></td>
     <?php else: ?>
-      <td><select name="role" aria-label="Role" form="u<?= (int) $r['id'] ?>"><?php foreach (($isSuper || $r['role'] !== 'super_admin' ? $roleOptions : ROLE_LABELS) as $k => $l): ?><option value="<?= $k ?>"<?= $r['role'] === $k ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select></td>
+      <td><select name="role" aria-label="Role" form="u<?= (int) $r['id'] ?>"><?php foreach (($isSuper || $r['role'] !== 'super_admin' ? $roleOptions : ROLE_LABELS) as $k => $l): ?><option value="<?= $k ?>"<?= $r['role'] === $k ? ' selected' : '' ?>><?= e($k === 'member' ? 'Member only (remove admin access)' : $l) ?></option><?php endforeach; ?></select></td>
       <td><select name="status" aria-label="Status" form="u<?= (int) $r['id'] ?>"><?php foreach (['pending', 'approved', 'rejected'] as $s): ?><option<?= $r['status'] === $s ? ' selected' : '' ?>><?= $s ?></option><?php endforeach; ?></select></td>
-      <td><div class="row-actions">
-        <button class="secondary" form="u<?= (int) $r['id'] ?>">Save</button>
-        <?php if (email_codes_ready() && ($isSuper || $r['role'] !== 'super_admin')): ?>
-          <button class="secondary" form="u<?= (int) $r['id'] ?>" name="reset_password" value="1" onclick="return confirm('Email a password reset code to this person?')">Reset password</button>
-        <?php endif; ?>
-      </div></td>
     <?php endif; ?>
+    <td>
+      <?php if ($r['membership_id']): ?><span class="mono"><?= e($r['membership_id']) ?></span>
+      <?php elseif ($r['member_no']): ?><span class="badge warn">Awaiting approval</span>
+      <?php else: ?><span class="meta">Not a member</span><?php endif; ?>
+      <?php if ($seesMembers): ?><br><a class="meta" href="<?= $r['member_no'] || $r['membership_id'] ? 'members.php?id=' . (int) $r['id'] : 'member_add.php?user=' . (int) $r['id'] ?>"><?= $r['member_no'] || $r['membership_id'] ? 'Open membership' : 'Add membership' ?></a><?php endif; ?>
+    </td>
+    <td><?php if (!$mine): ?><div class="row-actions">
+      <button class="secondary" form="u<?= (int) $r['id'] ?>">Save</button>
+      <?php if (email_codes_ready() && ($isSuper || $r['role'] !== 'super_admin')): ?>
+        <button class="secondary" form="u<?= (int) $r['id'] ?>" name="reset_password" value="1" onclick="return confirm('Email a password reset code to this person?')">Reset password</button>
+      <?php endif; ?>
+    </div><?php endif; ?></td>
   </tr>
   <?php endforeach; ?>
 </table></div>

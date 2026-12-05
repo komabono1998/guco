@@ -9,13 +9,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $user = q('SELECT * FROM users WHERE id = ?', [$id])->fetch();
     $action = $_POST['action'] ?? '';
     // Rejecting or resetting a staff account would affect admin access: that is done under Users & roles.
-    if ($user && $user['role'] !== 'member' && in_array($action, ['reject', 'reset_password', 'delete'], true)) {
+    if ($user && $user['role'] !== 'member' && in_array($action, ['reject', 'reset_password', 'delete', 'email_reset'], true)) {
         flash('This is also a staff account. Manage its sign-in under Users & roles.', 'error');
         redirect('admin/members.php?id=' . $id);
     }
     if ($user && $id === (int) $admin['id']) {
         flash('You cannot change or approve your own membership. Ask another approver, such as the Super Administrator.', 'error');
         redirect('admin/members.php?id=' . $id);
+    }
+    if ($user && $action === 'email_reset') {
+        admin_send_reset($user);
+        redirect('admin/members.php');
     }
     if ($user) {
         if ($action === 'delete') {
@@ -72,7 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $statusF = $_GET['status'] ?? '';
 $cardF = $_GET['card'] ?? '';
 $search = trim($_GET['q'] ?? '');
-$where = '1=1';
+$where = MEMBER_ACCOUNTS;
 $args = [];
 if ($statusF === 'pending') {
     $where .= ' AND ' . AWAITING_MEMBERSHIP;
@@ -263,9 +267,9 @@ if (isset($_GET['id'])) {
       <?php endif; ?>
       <div class="row-actions"<?= $ownRecord ? ' hidden style="display:none"' : '' ?>>
         <button class="secondary" name="action" value="save">Save changes</button>
-        <?php if ($m['role'] === 'member'): ?><button class="secondary" name="action" value="reset_password" onclick="return confirm('Generate a new temporary password for this member?')">Reset password</button><?php endif; ?>
+        <?php if ($m['role'] === 'member'): ?><button class="secondary" name="action" value="reset_password" onclick="return confirm('Generate a new temporary password for this member?')">Set temporary password</button><?php endif; ?>
       </div>
-      <?php if ($m['role'] !== 'member'): ?><p class="meta" style="margin:0">Also a staff account: password and access are managed under Users &amp; roles.</p><?php else: ?>
+      <?php if ($m['role'] !== 'member'): ?><p class="meta" style="margin:0">Also a staff account: password and access are managed under the Admins &amp; staff tab (Users &amp; roles).</p><?php else: ?>
       <div class="mr-danger">
         <?php if ($m['status'] !== 'rejected'): ?><button class="danger" name="action" value="reject" onclick="return confirm('Reject this application?')">Reject application</button><?php endif; ?>
         <?php if ((int) $m['id'] !== (int) $admin['id']): ?><button class="danger" name="action" value="delete" onclick="return confirm('Permanently delete this account, profile, payments and uploaded files? This cannot be undone. The person will be able to register afresh.')">Delete &amp; allow fresh registration</button><?php endif; ?>
@@ -297,6 +301,7 @@ $rows = q("SELECT u.id, u.full_name, u.email, u.role, u.status, u.created_at, p.
     (SELECT COUNT(*) FROM member_payments mp WHERE mp.user_id = u.id AND mp.status = 'pending') AS pending_pay $base
     ORDER BY FIELD(u.status,'pending','approved','rejected'), u.created_at DESC", $args)->fetchAll();
 admin_header('Members & applications');
+account_tabs('members');
 ?>
 <form method="get" class="filters">
   <label>Search <input type="search" name="q" value="<?= e($search) ?>" placeholder="Name, email, ID or member no."></label>
@@ -318,7 +323,12 @@ admin_header('Members & applications');
       <?= $r['pay_later'] && !$r['pending_pay'] && $r['status'] === 'pending' ? '<br><span class="badge warn">will pay later</span>' : '' ?></td>
     <td><?= $cs['state'] === 'none' ? '<span class="meta">-</span>' : '<span class="badge ' . ($cs['state'] === 'valid' ? '' : 'bad') . '">' . e($cs['label']) . '</span>' ?></td>
     <td><?= e($r['subscription_status']) ?></td>
-    <td><a class="btn secondary" href="?id=<?= (int) $r['id'] ?>">Review</a></td>
+    <td><div class="row-actions">
+      <a class="btn secondary" href="?id=<?= (int) $r['id'] ?>">Review</a>
+      <?php if ($r['role'] === 'member' && email_codes_ready()): ?>
+        <form method="post" style="margin:0"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $r['id'] ?>"><button class="secondary" name="action" value="email_reset" onclick="return confirm('Email a password reset code to this person?')">Reset password</button></form>
+      <?php endif; ?>
+    </div></td>
   </tr>
   <?php endforeach; if (!$rows): ?><tr><td colspan="8">No members found.</td></tr><?php endif; ?>
 </table></div>
