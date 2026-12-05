@@ -100,7 +100,7 @@ function card_state(array $m): array
 
 /**
  * Stores an uploaded file outside the web root (storage/members) and returns its stored name.
- * $kind: 'photo' accepts images up to 3MB; 'proof' accepts images or PDF up to 5MB.
+ * $kind: 'photo' accepts images; 'proof' accepts images or PDF. Pictures up to 12MB (large ones are shrunk), PDF up to 5MB.
  */
 function save_private_file(array $file, string $kind): ?array
 {
@@ -116,11 +116,14 @@ function save_private_file(array $file, string $kind): ?array
     if ($kind === 'proof') {
         $types['application/pdf'] = 'pdf';
     }
-    // Photos are shrunk after upload, so phone camera pictures are welcome.
-    $max = $kind === 'photo' ? 12 * 1024 * 1024 : 5 * 1024 * 1024;
     $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
+    // Pictures are shrunk after upload, so phone camera pictures are welcome.
+    $max = $mime === 'application/pdf' ? 5 * 1024 * 1024 : 12 * 1024 * 1024;
     if (!isset($types[$mime])) {
-        $GLOBALS['upload_problem'] = $kind === 'photo' ? 'The photo must be a JPG, PNG or WebP picture.' : 'The file must be a JPG, PNG, WebP or PDF.';
+        // iPhones save HEIC pictures, sometimes under a .jpg name, which browsers cannot show.
+        $GLOBALS['upload_problem'] = preg_match('~^image/hei[cf]~', (string) $mime) || preg_match('~\.hei[cf]$~i', (string) $file['name'])
+            ? 'This is an iPhone HEIC picture. Take a screenshot of it and upload the screenshot, or save it as JPG.'
+            : ($kind === 'photo' ? 'The photo must be a JPG, PNG or WebP picture.' : 'The file must be a JPG, PNG, WebP or PDF.');
         return null;
     }
     if ($file['size'] > $max) {
@@ -135,8 +138,9 @@ function save_private_file(array $file, string $kind): ?array
     }
     $ext = $types[$mime];
     $shrunk = null;
-    if ($kind === 'photo' && function_exists('imagecreatefromstring')) {
-        $shrunk = shrink_photo($file['tmp_name'], $mime);
+    // A small proof is kept exactly as sent; a large one stays big enough to read the receipt.
+    if ($mime !== 'application/pdf' && ($kind === 'photo' || $file['size'] > 2 * 1024 * 1024) && function_exists('imagecreatefromstring')) {
+        $shrunk = shrink_photo($file['tmp_name'], $mime, $kind === 'photo' ? 800 : 2000);
         if ($shrunk !== null) {
             $ext = 'jpg';
         }
@@ -157,8 +161,8 @@ function upload_problem(string $fallback = 'The file could not be saved.'): stri
     return $GLOBALS['upload_problem'] ?? $fallback;
 }
 
-/** Returns the picture as a JPEG no larger than 800px, turned upright; null if it cannot be processed. */
-function shrink_photo(string $path, string $mime): ?string
+/** Returns the picture as a JPEG no larger than $side pixels, turned upright; null if it cannot be processed. */
+function shrink_photo(string $path, string $mime, int $side = 800): ?string
 {
     try {
         $data = @file_get_contents($path);
@@ -175,7 +179,7 @@ function shrink_photo(string $path, string $mime): ?string
         }
         $w = imagesx($im);
         $h = imagesy($im);
-        $scale = min(1, 800 / max($w, $h));
+        $scale = min(1, $side / max($w, $h));
         if ($scale < 1) {
             $im = imagescale($im, max(1, (int) round($w * $scale)), max(1, (int) round($h * $scale))) ?: $im;
         }

@@ -118,7 +118,7 @@ if ($open && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $proof = $photo = null;
     if (!$error && $hasProof && !$payLater) {
         $proof = save_private_file($_FILES['proof'], 'proof');
-        $error = $proof ? null : 'Proof of payment must be a JPG, PNG, WebP or PDF file under 5MB.';
+        $error = $proof ? null : 'Your proof of payment could not be saved. ' . upload_problem();
     }
     if (!$error && ($_FILES['photo']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
         $photo = save_private_file($_FILES['photo'], 'photo');
@@ -127,7 +127,9 @@ if ($open && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($error) {
         $failed($error);
-        flash('Your application has NOT been submitted yet. ' . $error, 'error');
+        // Browsers empty the file boxes whenever a form comes back.
+        $again = $hasProof || ($_FILES['photo']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE ? ' Please choose your files again before you resubmit.' : '';
+        flash('Your application has NOT been submitted yet. ' . $error . $again, 'error');
     } else {
         $pdo = db();
         $pdo->beginTransaction();
@@ -437,7 +439,7 @@ require __DIR__ . '/includes/header.php';
       <label>Date paid <input type="date" name="paid_on" max="<?= date('Y-m-d') ?>" value="<?= $f('paid_on') ?>"></label>
     </div>
     <p class="meta" id="feeNote" aria-live="polite">The amount fills in when you choose your membership category.</p>
-    <label>Upload proof of payment <span class="hint">(receipt, bank slip or mobile money screenshot; JPG, PNG, WebP or PDF, up to 5MB)</span>
+    <label>Upload proof of payment <span class="hint">(receipt, bank slip or mobile money screenshot; JPG or PNG picture up to 12MB, or PDF up to 5MB)</span>
       <input type="file" name="proof" accept="image/jpeg,image/png,image/webp,application/pdf"></label>
     </div>
   </fieldset>

@@ -9,8 +9,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $amount = (float) ($_POST['amount'] ?? 0);
     $proof = ($_FILES['proof']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE ? save_private_file($_FILES['proof'], 'proof') : null;
-    if ($amount <= 0 || trim($_POST['reference'] ?? '') === '' || !$proof) {
-        flash('Enter the amount and reference and upload a proof of payment (JPG, PNG, WebP or PDF, up to 5MB).', 'error');
+    if (!$proof && !empty($GLOBALS['upload_problem'])) {
+        flash('Your proof of payment could not be saved. ' . upload_problem(), 'error');
+    } elseif ($amount <= 0 || trim($_POST['reference'] ?? '') === '' || !$proof) {
+        flash('Enter the amount and reference and upload a proof of payment (JPG or PNG picture up to 12MB, or PDF up to 5MB).', 'error');
     } else {
         q('INSERT INTO member_payments (user_id, purpose, method, amount, reference, paid_on, proof_file, proof_original) VALUES (?,?,?,?,?,?,?,?)', [
             $me['id'], in_array($_POST['purpose'] ?? '', ['registration', 'renewal', 'other'], true) ? $_POST['purpose'] : 'renewal',
