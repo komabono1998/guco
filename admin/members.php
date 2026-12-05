@@ -75,6 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $statusF = $_GET['status'] ?? '';
 $cardF = $_GET['card'] ?? '';
+$paidF = !empty($_GET['paid']) ? '1' : '';
 $search = trim($_GET['q'] ?? '');
 $where = MEMBER_ACCOUNTS;
 $args = [];
@@ -87,6 +88,9 @@ if ($statusF === 'pending') {
 if (in_array($cardF, ['none', 'active', 'revoked'], true)) {
     $where .= ' AND p.card_status = ?';
     $args[] = $cardF;
+}
+if ($paidF) {
+    $where .= ' AND ' . PAID_UP_MEMBERS;
 }
 if ($search !== '') {
     $where .= ' AND (u.full_name LIKE ? OR u.email LIKE ? OR p.programme LIKE ? OR p.membership_id LIKE ? OR p.member_no = ?)';
@@ -307,8 +311,9 @@ account_tabs('members');
   <label>Search <input type="search" name="q" value="<?= e($search) ?>" placeholder="Name, email, ID or member no."></label>
   <label>Application <select name="status"><option value="">All</option><?php foreach (['pending', 'approved', 'rejected'] as $s): ?><option<?= $s === $statusF ? ' selected' : '' ?>><?= $s ?></option><?php endforeach; ?></select></label>
   <label>Card <select name="card"><option value="">All</option><?php foreach (['none' => 'Not issued', 'active' => 'Active', 'revoked' => 'Revoked'] as $k => $l): ?><option value="<?= $k ?>"<?= $k === $cardF ? ' selected' : '' ?>><?= $l ?></option><?php endforeach; ?></select></label>
+  <label>Payment <select name="paid"><option value="">All</option><option value="1"<?= $paidF ? ' selected' : '' ?>>Fully paid up</option></select></label>
   <button>Filter</button>
-  <a class="btn secondary" href="?<?= e(http_build_query(array_filter(['q' => $search, 'status' => $statusF, 'card' => $cardF]) + ['export' => 1])) ?>">Export CSV</a>
+  <a class="btn secondary" href="?<?= e(http_build_query(array_filter(['q' => $search, 'status' => $statusF, 'card' => $cardF, 'paid' => $paidF]) + ['export' => 1])) ?>">Export CSV</a>
   <a class="btn" href="member_add.php">+ Add member</a>
 </form>
 <div class="table-wrap"><table>

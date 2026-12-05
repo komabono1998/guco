@@ -218,6 +218,13 @@ const AWAITING_MEMBERSHIP = "(u.status = 'pending' OR (u.role <> 'member' AND u.
 /* Accounts listed under Members: ordinary accounts, and staff who also hold or have applied for a membership. */
 const MEMBER_ACCOUNTS = "(u.role = 'member' OR p.member_no IS NOT NULL OR p.membership_id IS NOT NULL)";
 
+/*
+ * Fully subscribed and paid up: approved, card active, subscription paid, and for ordinary members the paid year has not
+ * ended. Includes members who are also staff.
+ */
+const PAID_UP_MEMBERS = "(u.status = 'approved' AND p.membership_id IS NOT NULL AND p.card_status = 'active' AND p.subscription_status = 'active'
+    AND (p.category <> 'ordinary' OR YEAR(COALESCE(p.paid_until, p.approved_at, CURDATE())) >= YEAR(CURDATE())))";
+
 /** A staff account that has no membership yet, so one can be added to it. */
 function can_add_membership(?array $u): bool
 {

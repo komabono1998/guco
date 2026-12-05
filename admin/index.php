@@ -8,7 +8,6 @@ if (!is_staff()) {
 $n = fn($sql, $a = []) => (int) q($sql, $a)->fetchColumn();
 $num = fn($v) => number_format((float) $v);
 $monthStart = date('Y-m-01');
-$lastMonthStart = date('Y-m-01', strtotime('-1 month'));
 
 /** Last 6 months as [ym => label]. */
 $months = [];
@@ -30,16 +29,9 @@ $barChart = function (array $values, string $cls = '', string $fmt = 'n') use ($
     }
     return $out . '</div>';
 };
-$delta = function (int $now, int $prev) {
-    if ($prev === 0) {
-        return $now > 0 ? '<span class="up">+' . $now . ' new</span> this month' : 'No change this month';
-    }
-    $d = round(($now - $prev) / $prev * 100);
-    return '<span class="' . ($d >= 0 ? 'up' : 'down') . '">' . ($d >= 0 ? '+' : '') . $d . '%</span> vs last month';
-};
-
 // ---- KPIs ----
 $kpis = [];
+$paidFrom = 'SELECT COUNT(*) FROM users u JOIN member_profiles p ON p.user_id = u.id WHERE ' . PAID_UP_MEMBERS;
 $pendingApps = [];
 $failedRegs = [];
 if (can('members')) {
@@ -50,14 +42,12 @@ if (can('members')) {
             (SELECT COUNT(*) FROM member_payments mp WHERE mp.user_id = u.id AND mp.status = 'verified') AS pay_ok
         FROM users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE " . AWAITING_MEMBERSHIP . " ORDER BY u.created_at, u.id")->fetchAll();
     $kpis[] = ['members.php?status=pending', 'Pending applications', $num(count($pendingApps)), $pendingApps ? 'Waiting for your review' : 'Nothing waiting', 'user-plus', ''];
-    $total = $n("SELECT COUNT(*) FROM users WHERE role = 'member' AND status = 'approved'");
-    $applied = $n("SELECT COUNT(*) FROM users WHERE role = 'member' AND created_at >= ?", [$monthStart]);
-    $appliedPrev = $n("SELECT COUNT(*) FROM users WHERE role = 'member' AND created_at >= ? AND created_at < ?", [$lastMonthStart, $monthStart]);
-    $kpis[] = ['members.php', 'Approved members', $num($total), $delta($applied, $appliedPrev), 'users', ''];
+    $newPaid = $n("$paidFrom AND p.approved_at >= ?", [$monthStart]);
+    $kpis[] = ['members.php?paid=1', 'Paid-up members', $num($n($paidFrom)), $newPaid ? '<span class="up">+' . $newPaid . ' approved</span> this month' : 'None approved this month', 'users', ''];
     $kpis[] = ['members.php?card=active', 'Active membership cards', $num($n("SELECT COUNT(*) FROM member_profiles WHERE card_status = 'active'")), $num($n("SELECT COUNT(*) FROM member_profiles WHERE card_status = 'revoked'")) . ' revoked', 'id-card', 'blue'];
 }
 if (!can('members') && can('member_lists')) {
-    $kpis[] = ['report_centre.php?r=approved', 'Approved members', $num($n("SELECT COUNT(*) FROM users WHERE role = 'member' AND status = 'approved'")), 'View and export the list', 'users', ''];
+    $kpis[] = ['report_centre.php', 'Paid-up members', $num($n($paidFrom)), 'Open the member reports', 'users', ''];
     $kpis[] = ['report_centre.php?r=pending', 'Pending applications', $num($n("SELECT COUNT(*) FROM users WHERE role = 'member' AND status = 'pending'")), 'Decided by the General Secretary', 'user-plus', ''];
 }
 if (can('payments')) {
