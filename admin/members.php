@@ -54,9 +54,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (in_array($action, ['save', 'approve', 'reject'], true)) {
             $cat = isset(CATEGORY_LABELS[$_POST['category'] ?? '']) ? $_POST['category'] : 'ordinary';
             $sub = in_array($_POST['subscription_status'] ?? '', ['unpaid', 'active', 'arrears'], true) ? $_POST['subscription_status'] : 'unpaid';
+            $wasChapter = (int) q('SELECT chapter_id FROM member_profiles WHERE user_id = ?', [$id])->fetchColumn();
             q('UPDATE member_profiles SET member_type=?, category=?, subscription_status=?, paid_until=?, chapter_id=?, admin_notes=? WHERE user_id=?', [
                 isset(MEMBER_TYPES[$_POST['member_type'] ?? '']) ? $_POST['member_type'] : 'alumni', $cat, $sub, year_end($_POST['paid_until'] ?? null), (int) ($_POST['chapter_id'] ?? 0) ?: null, trim($_POST['admin_notes'] ?? ''), $id,
             ]);
+            chapter_sync($id, $wasChapter);
             if ($action === 'approve') {
                 $err = approve_member($id, !empty($_POST['waive']));
                 $err ? flash($err, 'error') : flash('Member approved: membership ID issued and card activated.');

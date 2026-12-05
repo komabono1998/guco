@@ -263,6 +263,7 @@ function approve_member(int $userId, bool $waive): ?string
     q("UPDATE member_profiles SET member_no = ?, membership_id = ?, approved_at = COALESCE(approved_at, NOW()),
         card_status = 'active', card_issued_at = COALESCE(card_issued_at, NOW()), card_revoked_at = NULL, card_revoke_reason = NULL WHERE user_id = ?",
         [$no, $mid, $userId]);
+    chapter_sync($userId);
     audit('approve_member', "{$m['email']} -> $mid" . ($paid ? '' : ' (payment waived)'));
     notify($userId, 'Membership approved', "Your Membership ID is $mid. Your card is ready.", 'member/card.php');
     portal_approved_mail($m['full_name'], $m['email'], $mid);

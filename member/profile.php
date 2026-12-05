@@ -50,6 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (($own ?? 'alumni') !== 'staff') {
         q('UPDATE member_profiles SET graduation_series = ? WHERE user_id = ?', [(int) ($_POST['graduation_series'] ?? 0) ?: null, $me['id']]);
     }
+    $wasChapter = (int) q('SELECT chapter_id FROM member_profiles WHERE user_id = ?', [$me['id']])->fetchColumn();
     q('UPDATE member_profiles SET phone=?, address=?, location=?, country=?, nationality=?, college=?, programme=?, qualification_level=?,
         graduation_year=?, employment_status=?, employer=?, profession=?, interests=?, bio=?, chapter_id=?, directory_consent=?' . ($photo ? ', photo=?' : '') . ' WHERE user_id=?',
         array_merge([
@@ -59,6 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             implode(', ', array_intersect($_POST['interests'] ?? [], MEMBER_INTERESTS)), trim($_POST['bio'] ?? ''),
             (int) ($_POST['chapter_id'] ?? 0) ?: null, empty($_POST['directory_consent']) ? 0 : 1,
         ], $photo ? [$photo['name']] : [], [$me['id']]));
+    chapter_sync((int) $me['id'], $wasChapter, true);
     flash('Profile saved.');
     redirect('member/profile.php');
 }

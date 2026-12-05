@@ -56,6 +56,29 @@ function chapter_activate_primary(int $userId, int $chapterId): void
     q('UPDATE member_profiles SET chapter_id = ? WHERE user_id = ? AND chapter_id IS NULL', [$chapterId, $userId]);
 }
 
+/**
+ * Puts the chapter chosen on an approved member's record on that chapter's list, which every chapter figure counts.
+ * $was: the chapter before an edit (0 for none), so that a change moves the member; chapter office holders stay put.
+ * $byMember: the member chose it, so a chapter that approves its own registrations still does.
+ */
+function chapter_sync(int $userId, ?int $was = null, bool $byMember = false): void
+{
+    $now = (int) q('SELECT chapter_id FROM member_profiles WHERE user_id = ?', [$userId])->fetchColumn();
+    $changed = $was !== null && $was !== $now;
+    if ($changed && $was) {
+        q("UPDATE chapter_members SET status = 'left', decided_at = NOW() WHERE user_id = ? AND chapter_id = ? AND role = 'member' AND status IN ('pending','approved')", [$userId, $was]);
+    }
+    $c = q('SELECT c.id, c.requires_approval FROM users u JOIN member_profiles p ON p.user_id = u.id JOIN chapters c ON c.id = p.chapter_id
+        WHERE u.id = ? AND ' . APPROVED_MEMBERS, [$userId])->fetch();
+    if (!$c) {
+        return;
+    }
+    $status = $byMember && $c['requires_approval'] ? 'pending' : 'approved';
+    // Someone who left or was declined is only put back when the chapter is chosen again.
+    q('INSERT INTO chapter_members (chapter_id, user_id, status, decided_at) VALUES (?,?,?,' . ($status === 'approved' ? 'NOW()' : 'NULL') . ')
+        ON DUPLICATE KEY UPDATE status = ' . ($changed ? "IF(status IN ('left','rejected'), VALUES(status), status)" : 'status'), [$c['id'], $userId, $status]);
+}
+
 /** After a membership ends, point the profile at another approved chapter (or none). */
 function chapter_refresh_primary(int $userId): void
 {
