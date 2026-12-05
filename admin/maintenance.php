@@ -24,7 +24,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         audit('maintenance_settings', 'message and contacts updated');
         flash('Maintenance message and contacts saved.');
     }
-    redirect('admin/maintenance.php');
+    // The switch in the top bar returns to the page it was pressed on.
+    $back = (string) ($_POST['back'] ?? '');
+    redirect('admin/' . (preg_match('/^[a-z_]+\.php$/', $back) && is_file(__DIR__ . '/' . $back) ? $back : 'maintenance.php'));
 }
 
 $on = maintenance_on();

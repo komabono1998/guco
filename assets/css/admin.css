@@ -19,6 +19,13 @@ body.admin h1, body.admin h2, body.admin h3 { color: var(--adm-ink); letter-spac
 .adm-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .adm-icon-btn { position: relative; width: 38px; height: 38px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; color: var(--adm-muted); text-decoration: none; }
 .adm-icon-btn:hover { background: var(--adm-bg); color: var(--adm-ink); }
+.adm-site-switch { margin: 0; }
+.adm-site-switch button { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 0 12px; height: 38px; border-radius: 10px; border: 1px solid var(--adm-line); background: #fff; color: var(--adm-ink); font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.adm-site-switch button:hover { background: var(--adm-bg); color: var(--adm-ink); }
+.adm-site-switch i { width: 10px; height: 10px; border-radius: 50%; background: #1a8f4c; flex: none; }
+.adm-site-switch button.is-off { border-color: var(--red); color: var(--red); }
+.adm-site-switch button.is-off i { background: var(--red); }
+@media (max-width: 760px) { .adm-site-switch button { width: 38px; padding: 0; justify-content: center; } .adm-site-switch span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
 .adm-icon-btn .dot { position: absolute; top: 2px; right: 0; background: var(--red); color: #fff; font-size: .62rem; font-weight: 700; min-width: 17px; height: 17px; line-height: 17px; text-align: center; border-radius: 99px; padding: 0 4px; }
 .adm-menu { position: relative; }
 .adm-menu > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; border-radius: 10px; padding: 6px 10px; user-select: none; }

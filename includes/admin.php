@@ -224,6 +224,12 @@ function admin_header(string $title, string $subtitle = ''): void
   </form>
   <?php else: ?><span class="adm-spacer"></span><?php endif; ?>
   <div class="adm-actions">
+    <?php if (($me['role'] ?? '') === 'super_admin'): $off = maintenance_on(); ?>
+    <form method="post" action="<?= url('admin/maintenance.php') ?>" class="adm-site-switch" onsubmit="return confirm('<?= $off ? 'Turn the website back on for everyone?' : 'Turn the website off? Visitors and members will see the maintenance page. Signed-in staff can still see the website.' ?>')">
+      <?= csrf_field() ?><input type="hidden" name="action" value="toggle"><input type="hidden" name="back" value="<?= e($current) ?>">
+      <button class="<?= $off ? 'is-off' : '' ?>" title="<?= $off ? 'The website is OFF. Turn it back on' : 'The website is live. Turn it off' ?>"><i aria-hidden="true"></i><span><?= $off ? 'Turn website on' : 'Turn website off' ?></span></button>
+    </form>
+    <?php endif; ?>
     <?php $allowedCreate = array_filter($create, fn($c) => can($c[2])); if ($allowedCreate): ?>
     <details class="adm-menu adm-new"><summary><?= icon('plus', 16) ?> New</summary>
       <div class="adm-drop"><?php foreach ($allowedCreate as [$l, $href, $p, $ic]): ?><a href="<?= e(url('admin/' . $href)) ?>"><?= icon($ic, 16) ?><?= e($l) ?></a><?php endforeach; ?></div>
