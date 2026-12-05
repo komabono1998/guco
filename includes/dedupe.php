@@ -75,7 +75,7 @@ function dedupe_candidates(string $name, string $phone = '', int $ignoreUserId =
     // Member accounts that are not tied to a register entry.
     if ($tokens) {
         $sql = "SELECT u.id, u.full_name, u.email, p.legacy_guco_no, p.member_no, p.member_type, p.programme, p.graduation_year
-                FROM users u JOIN member_profiles p ON p.user_id = u.id WHERE u.role = 'member' AND u.status <> 'rejected' AND (";
+                FROM users u JOIN member_profiles p ON p.user_id = u.id WHERE " . MEMBER_ACCOUNTS . " AND u.status <> 'rejected' AND (";
         $args = [];
         $sql .= implode(' OR ', array_map(function ($t) use (&$args) {
             $args[] = '%' . addcslashes($t, '%_\\') . '%';
@@ -96,7 +96,7 @@ function dedupe_candidates(string $name, string $phone = '', int $ignoreUserId =
     $pk = dedupe_phone_key($phone);
     if ($pk !== '') {
         $rows = q("SELECT u.id, u.full_name, u.email, p.legacy_guco_no, p.member_no, p.phone FROM users u JOIN member_profiles p ON p.user_id = u.id
-                   WHERE u.role = 'member' AND u.status <> 'rejected' AND p.phone LIKE ? LIMIT 20", ['%' . substr($pk, -7) . '%'])->fetchAll();
+                   WHERE " . MEMBER_ACCOUNTS . " AND u.status <> 'rejected' AND p.phone LIKE ? LIMIT 20", ['%' . substr($pk, -7) . '%'])->fetchAll();
         foreach ($rows as $u) {
             if (isset($seenUsers[(int) $u['id']]) || (int) $u['id'] === $ignoreUserId || dedupe_phone_key((string) $u['phone']) !== $pk) {
                 continue;

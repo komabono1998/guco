@@ -7,7 +7,7 @@ if (!$nl) {
     exit('Publish the newsletter before emailing it.');
 }
 $subs = q('SELECT email FROM subscribers ORDER BY email')->fetchAll(PDO::FETCH_COLUMN);
-$members = q("SELECT u.email FROM users u WHERE u.role = 'member' AND u.status = 'approved' ORDER BY u.email")->fetchAll(PDO::FETCH_COLUMN);
+$members = q('SELECT u.email FROM users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE ' . APPROVED_MEMBERS . ' ORDER BY u.email')->fetchAll(PDO::FETCH_COLUMN);
 $link = absolute_url('newsletter_view.php?slug=' . urlencode($nl['slug']));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

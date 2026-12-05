@@ -82,7 +82,7 @@ $args = [];
 if ($statusF === 'pending') {
     $where .= ' AND ' . AWAITING_MEMBERSHIP;
 } elseif (in_array($statusF, ['approved', 'rejected'], true)) {
-    $where .= ' AND u.status = ?';
+    $where .= ' AND ' . MEMBER_STATUS . ' = ?';
     $args[] = $statusF;
 }
 if (in_array($cardF, ['none', 'active', 'revoked'], true)) {

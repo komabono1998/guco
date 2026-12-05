@@ -24,7 +24,7 @@ $photoCount = $count('SELECT COUNT(*) FROM gallery');
 
 // Live figures: shown only when there is something real to show.
 $live = [
-    ['users', $count("SELECT COUNT(*) FROM users WHERE role = 'member' AND status = 'approved'"), 'Members'],
+    ['users', $count('SELECT COUNT(*) FROM users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE ' . APPROVED_MEMBERS), 'Members'],
     ['map-pin', $count('SELECT COUNT(*) FROM chapters WHERE is_public = 1'), 'Chapters'],
     ['calendar', $count('SELECT COUNT(*) FROM events WHERE is_public = 1'), 'Events listed'],
     ['book', $count('SELECT COUNT(*) FROM resources WHERE is_public = 1 AND member_only = 0'), 'Public documents'],

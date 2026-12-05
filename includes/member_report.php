@@ -20,7 +20,7 @@ function member_report_all(): array
     $typeOf = ['alumni' => 'alumnus', 'staff' => 'staff'];
     $sql = "SELECT l.guco_no, l.title, l.full_name AS lname, l.sex AS lsex, l.designation, l.course AS lcourse, l.faculty AS lfaculty, l.faculty_suggested, l.graduation_series AS lseries,
             l.student_reg_no AS lreg, l.phone AS lphone, l.subscribed_year, l.status AS lstatus, l.source,
-            u.id AS uid, u.full_name AS uname, u.email, u.status AS ustatus,
+            u.id AS uid, u.full_name AS uname, u.email, " . MEMBER_STATUS . " AS ustatus,
             p.member_type, p.category, p.gender, p.college, p.programme, p.qualification_level, p.graduation_year, p.graduation_series AS pseries, p.student_reg_no AS preg,
             p.phone AS pphone, p.subscription_status, p.paid_until, p.membership_id, p.employment_status, p.employer, p.profession, p.country, c.name AS chapter, p.legacy_guco_no
         FROM legacy_members l LEFT JOIN users u ON u.id = l.claimed_user_id LEFT JOIN member_profiles p ON p.user_id = u.id LEFT JOIN chapters c ON c.id = p.chapter_id";
@@ -29,11 +29,11 @@ function member_report_all(): array
     }
     $sql2 = "SELECT NULL AS guco_no, '' AS title, NULL AS lname, NULL AS lsex, NULL AS designation, NULL AS lcourse, NULL AS lfaculty, 0 AS faculty_suggested, NULL AS lseries, NULL AS lreg, NULL AS lphone,
             NULL AS subscribed_year, NULL AS lstatus, 'Member Portal' AS source,
-            u.id AS uid, u.full_name AS uname, u.email, u.status AS ustatus,
+            u.id AS uid, u.full_name AS uname, u.email, " . MEMBER_STATUS . " AS ustatus,
             p.member_type, p.category, p.gender, p.college, p.programme, p.qualification_level, p.graduation_year, p.graduation_series AS pseries, p.student_reg_no AS preg,
             p.phone AS pphone, p.subscription_status, p.paid_until, p.membership_id, p.employment_status, p.employer, p.profession, p.country, c.name AS chapter, p.legacy_guco_no
         FROM users u JOIN member_profiles p ON p.user_id = u.id LEFT JOIN chapters c ON c.id = p.chapter_id
-        WHERE u.role = 'member' AND NOT EXISTS (SELECT 1 FROM legacy_members l WHERE l.claimed_user_id = u.id)";
+        WHERE " . MEMBER_ACCOUNTS . " AND NOT EXISTS (SELECT 1 FROM legacy_members l WHERE l.claimed_user_id = u.id)";
     foreach (q($sql2)->fetchAll() as $r) {
         $rows[] = member_report_row($r, false);
     }

@@ -8,7 +8,7 @@ if (!$ev) {
 }
 $chapters = q('SELECT id, name FROM chapters ORDER BY sort_order, name')->fetchAll(PDO::FETCH_KEY_PAIR);
 $count = fn($sql, $a = []) => (int) q($sql, $a)->fetchColumn();
-$members = q("SELECT email FROM users WHERE role = 'member' AND status = 'approved'")->fetchAll(PDO::FETCH_COLUMN);
+$members = q('SELECT u.email FROM users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE ' . APPROVED_MEMBERS)->fetchAll(PDO::FETCH_COLUMN);
 $subs = q('SELECT email FROM subscribers')->fetchAll(PDO::FETCH_COLUMN);
 $regs = q('SELECT email FROM event_registrations WHERE event_id = ?', [$ev['id']])->fetchAll(PDO::FETCH_COLUMN);
 $link = absolute_url('event_view.php?id=' . (int) $ev['id']);

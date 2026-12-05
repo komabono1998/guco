@@ -11,8 +11,8 @@ if (isset($_GET['template'])) {
 }
 if (isset($_GET['export'])) {
     $status = in_array($_GET['status'] ?? '', ['pending', 'approved', 'rejected'], true) ? $_GET['status'] : '';
-    $rows = q("SELECT p.member_no, p.membership_id, u.full_name, u.email, u.status, p.category, p.phone, p.college, p.programme, p.graduation_year, p.employment_status, p.profession, c.name AS chapter, p.subscription_status, p.paid_until, u.created_at
-        FROM users u JOIN member_profiles p ON p.user_id = u.id LEFT JOIN chapters c ON c.id = p.chapter_id WHERE u.role = 'member'" . ($status ? ' AND u.status = ?' : '') . ' ORDER BY p.member_no', $status ? [$status] : [])->fetchAll();
+    $rows = q("SELECT p.member_no, p.membership_id, u.full_name, u.email, " . MEMBER_STATUS . " AS status, p.category, p.phone, p.college, p.programme, p.graduation_year, p.employment_status, p.profession, c.name AS chapter, p.subscription_status, p.paid_until, u.created_at
+        FROM users u JOIN member_profiles p ON p.user_id = u.id LEFT JOIN chapters c ON c.id = p.chapter_id WHERE " . MEMBER_ACCOUNTS . ($status ? ' AND ' . MEMBER_STATUS . ' = ?' : '') . ' ORDER BY p.member_no', $status ? [$status] : [])->fetchAll();
     audit('export_members', count($rows) . ' records' . ($status ? " ($status)" : ''));
     csv_download('guco-members-' . date('Ymd') . '.csv', ['Member no', 'Membership ID', 'Name', 'Email', 'Application', 'Category', 'Phone', 'College', 'Programme', 'Graduation year', 'Employment', 'Profession', 'Chapter', 'Subscription', 'Paid until', 'Registered'],
         array_map(fn($r) => [member_no_label($r['member_no']), $r['membership_id'], $r['full_name'], $r['email'], $r['status'], $r['category'], $r['phone'], $r['college'], $r['programme'], $r['graduation_year'], $r['employment_status'], $r['profession'], $r['chapter'], $r['subscription_status'], $r['paid_until'], $r['created_at']], $rows));
@@ -127,7 +127,7 @@ admin_header('Import and export members', 'Bulk add alumni from a spreadsheet, a
     <p><a class="btn" href="?export=1">All members (CSV)</a> <a class="btn secondary" href="?export=1&status=approved">Approved only</a> <a class="btn secondary" href="?export=1&status=pending">Pending only</a></p>
     <p class="meta">Exports are recorded in the audit log. Handle the file as confidential personal data.</p>
     <h2>Possible duplicates already in the system</h2>
-    <?php $dups = q("SELECT LOWER(u.full_name) n, COUNT(*) c, GROUP_CONCAT(u.email SEPARATOR ', ') e FROM users u WHERE u.role = 'member' GROUP BY LOWER(u.full_name) HAVING c > 1 LIMIT 20")->fetchAll(); ?>
+    <?php $dups = q("SELECT LOWER(u.full_name) n, COUNT(*) c, GROUP_CONCAT(u.email SEPARATOR ', ') e FROM users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE " . MEMBER_ACCOUNTS . " GROUP BY LOWER(u.full_name) HAVING c > 1 LIMIT 20")->fetchAll(); ?>
     <?php foreach ($dups as $d): ?><p style="margin:.3em 0"><strong><?= e($d['n']) ?></strong> (<?= (int) $d['c'] ?>): <span class="meta"><?= e($d['e']) ?></span></p><?php endforeach; if (!$dups): ?><p class="meta">None found: no two members share a name.</p><?php endif; ?>
   </div>
 </div>

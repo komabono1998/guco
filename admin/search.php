@@ -20,7 +20,7 @@ if (mb_strlen($term) >= 2) {
     };
     $no = (int) ltrim(preg_replace('/\D/', '', $term), '0');
     $add('members', 'Members', 'id-card',
-        "SELECT u.id, u.full_name, u.email, u.status, p.membership_id, p.member_no FROM users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE u.role = 'member' AND (u.full_name LIKE ? OR u.email LIKE ? OR p.membership_id LIKE ? OR p.programme LIKE ? OR p.member_no = ?) ORDER BY u.full_name",
+        "SELECT u.id, u.full_name, u.email, u.status, p.membership_id, p.member_no FROM users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE " . MEMBER_ACCOUNTS . " AND (u.full_name LIKE ? OR u.email LIKE ? OR p.membership_id LIKE ? OR p.programme LIKE ? OR p.member_no = ?) ORDER BY u.full_name",
         [$like, $like, $like, $like, $no], fn($r) => [$r['full_name'], $r['email'] . ' · ' . ($r['membership_id'] ?: 'no ID yet') . ' · ' . $r['status'], 'members.php?id=' . $r['id']]);
     $add('payments', 'Payments', 'credit-card',
         'SELECT m.id, m.reference, m.amount, m.status, u.full_name, u.id uid FROM member_payments m JOIN users u ON u.id = m.user_id WHERE m.reference LIKE ? OR u.full_name LIKE ? ORDER BY m.created_at DESC',

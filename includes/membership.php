@@ -225,6 +225,10 @@ const MEMBER_ACCOUNTS = "(u.role = 'member' OR p.member_no IS NOT NULL OR p.memb
 const PAID_UP_MEMBERS = "(u.status = 'approved' AND p.membership_id IS NOT NULL AND p.card_status = 'active' AND p.subscription_status = 'active'
     AND (p.category <> 'ordinary' OR YEAR(COALESCE(p.paid_until, p.approved_at, CURDATE())) >= YEAR(CURDATE())))";
 
+/* Approved members, and an account's application status as a member. Both need users u joined to member_profiles p. */
+const APPROVED_MEMBERS = "(u.status = 'approved' AND (u.role = 'member' OR p.membership_id IS NOT NULL))";
+const MEMBER_STATUS = "IF(u.role <> 'member' AND u.status = 'approved' AND p.member_no IS NOT NULL AND p.membership_id IS NULL, 'pending', u.status)";
+
 /** A staff account that has no membership yet, so one can be added to it. */
 function can_add_membership(?array $u): bool
 {

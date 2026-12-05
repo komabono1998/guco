@@ -112,7 +112,7 @@ function admin_badges(): array
     $n = fn($sql) => (int) db()->query($sql)->fetchColumn();
     $b = [];
     if (can('members')) {
-        $b['members'] = $n("SELECT COUNT(*) FROM users WHERE status = 'pending'");
+        $b['members'] = $n('SELECT COUNT(*) FROM users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE ' . AWAITING_MEMBERSHIP);
     }
     if (can('payments')) {
         $b['payments'] = $n("SELECT COUNT(*) FROM member_payments WHERE status = 'pending'");

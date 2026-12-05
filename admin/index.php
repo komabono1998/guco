@@ -48,7 +48,7 @@ if (can('members')) {
 }
 if (!can('members') && can('member_lists')) {
     $kpis[] = ['report_centre.php', 'Paid-up members', $num($n($paidFrom)), 'Open the member reports', 'users', ''];
-    $kpis[] = ['report_centre.php?r=pending', 'Pending applications', $num($n("SELECT COUNT(*) FROM users WHERE role = 'member' AND status = 'pending'")), 'Decided by the General Secretary', 'user-plus', ''];
+    $kpis[] = ['report_centre.php?r=pending', 'Pending applications', $num($n('SELECT COUNT(*) FROM users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE ' . AWAITING_MEMBERSHIP)), 'Decided by the General Secretary', 'user-plus', ''];
 }
 if (can('payments')) {
     $rev = (float) q("SELECT COALESCE(SUM(amount),0) FROM member_payments WHERE status = 'verified' AND verified_at >= ?", [$monthStart])->fetchColumn();
@@ -100,9 +100,9 @@ if (current_user()['role'] === 'super_admin') {
 $add('settings', setting('registration_notify_email') === '' ? 1 : 0, 'No address for registration notices', 'Add the email that should be told about new registrations', 'settings.php', false);
 
 // ---- Charts ----
-$regSeries = can('members') ? $series("SELECT DATE_FORMAT(created_at, '%Y-%m') ym, COUNT(*) FROM users WHERE role = 'member' AND created_at >= DATE_SUB(CURDATE(), INTERVAL 6 MONTH) GROUP BY ym") : [];
+$regSeries = can('members') ? $series("SELECT DATE_FORMAT(u.created_at, '%Y-%m') ym, COUNT(*) FROM users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE " . MEMBER_ACCOUNTS . " AND u.created_at >= DATE_SUB(CURDATE(), INTERVAL 6 MONTH) GROUP BY ym") : [];
 $paySeries = can('payments') ? $series("SELECT DATE_FORMAT(verified_at, '%Y-%m') ym, SUM(amount) FROM member_payments WHERE status = 'verified' AND verified_at >= DATE_SUB(CURDATE(), INTERVAL 6 MONTH) GROUP BY ym") : [];
-$cats = can('members') ? q("SELECT p.category, COUNT(*) c FROM member_profiles p JOIN users u ON u.id = p.user_id WHERE u.role = 'member' AND u.status = 'approved' GROUP BY p.category")->fetchAll(PDO::FETCH_KEY_PAIR) : [];
+$cats = can('members') ? q('SELECT p.category, COUNT(*) c FROM member_profiles p JOIN users u ON u.id = p.user_id WHERE ' . APPROVED_MEMBERS . ' GROUP BY p.category')->fetchAll(PDO::FETCH_KEY_PAIR) : [];
 $palette = ['#14532d', '#d4a017', '#2457a6', '#b42323'];
 $catTotal = array_sum($cats);
 $gradient = [];
@@ -143,7 +143,7 @@ if (can('projects')) {
 usort($deadlines, fn($a, $b) => $a[1] <=> $b[1]);
 $canCount = can('events');
 $events = can('events') ? q("SELECT e.*, (SELECT COUNT(*) FROM event_registrations r WHERE r.event_id = e.id) AS regs FROM events e WHERE e.starts_at >= NOW() OR e.starts_at IS NULL ORDER BY e.starts_at IS NULL, e.starts_at LIMIT 5")->fetchAll() : [];
-$recentApps = can('members') ? q("SELECT u.id, u.full_name, u.status, u.created_at, p.category, p.member_no FROM users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE u.role = 'member' ORDER BY u.created_at DESC LIMIT 6")->fetchAll() : [];
+$recentApps = can('members') ? q('SELECT u.id, u.full_name, ' . MEMBER_STATUS . ' AS status, u.created_at, p.category, p.member_no FROM users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE ' . MEMBER_ACCOUNTS . ' ORDER BY u.created_at DESC LIMIT 6')->fetchAll() : [];
 $messages = can('messages') ? q('SELECT * FROM messages ORDER BY created_at DESC LIMIT 5')->fetchAll() : [];
 $recent = can('audit') ? q('SELECT a.*, u.full_name FROM audit_log a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 8')->fetchAll() : [];
 

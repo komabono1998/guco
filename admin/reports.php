@@ -42,17 +42,17 @@ $mapCol = function (array $data, int $col, callable $f) {
 
 $reports = [];
 $reports['members_status'] = ['Members by category and status', ['Category', 'Approved', 'Pending', 'Rejected', 'Total'],
-    $mapCol($rows("SELECT p.category, SUM(u.status='approved'), SUM(u.status='pending'), SUM(u.status='rejected'), COUNT(*) FROM users u JOIN member_profiles p ON p.user_id = u.id WHERE u.role = 'member' GROUP BY p.category"), 0, $label(CATEGORY_LABELS))];
+    $mapCol($rows("SELECT p.category, SUM(" . MEMBER_STATUS . "='approved'), SUM(" . MEMBER_STATUS . "='pending'), SUM(u.status='rejected'), COUNT(*) FROM users u JOIN member_profiles p ON p.user_id = u.id WHERE " . MEMBER_ACCOUNTS . " GROUP BY p.category"), 0, $label(CATEGORY_LABELS))];
 $reports['members_chapter'] = ['Members by chapter', ['Chapter', 'Approved members', 'Pending'],
     $rows("SELECT c.name, SUM(m.status='approved'), SUM(m.status='pending') FROM chapters c LEFT JOIN chapter_members m ON m.chapter_id = c.id GROUP BY c.id ORDER BY c.sort_order, c.name")];
 $reports['gender'] = ['Approved members by gender', ['Gender', 'Members'],
-    $mapCol($rows("SELECT p.gender, COUNT(*) FROM users u JOIN member_profiles p ON p.user_id = u.id WHERE u.role = 'member' AND u.status = 'approved' GROUP BY p.gender ORDER BY 2 DESC"), 0, $label(GENDER_LABELS))];
+    $mapCol($rows("SELECT p.gender, COUNT(*) FROM users u JOIN member_profiles p ON p.user_id = u.id WHERE " . APPROVED_MEMBERS . " GROUP BY p.gender ORDER BY 2 DESC"), 0, $label(GENDER_LABELS))];
 $reports['employment'] = ['Approved members by employment status', ['Status', 'Members'],
-    $mapCol($rows("SELECT p.employment_status, COUNT(*) FROM users u JOIN member_profiles p ON p.user_id = u.id WHERE u.role = 'member' AND u.status = 'approved' GROUP BY p.employment_status ORDER BY 2 DESC"), 0, $label(EMPLOYMENT_LABELS))];
+    $mapCol($rows("SELECT p.employment_status, COUNT(*) FROM users u JOIN member_profiles p ON p.user_id = u.id WHERE " . APPROVED_MEMBERS . " GROUP BY p.employment_status ORDER BY 2 DESC"), 0, $label(EMPLOYMENT_LABELS))];
 $reports['qualification'] = ['Approved members by qualification level', ['Level', 'Members'],
-    $mapCol($rows("SELECT p.qualification_level, COUNT(*) FROM users u JOIN member_profiles p ON p.user_id = u.id WHERE u.role = 'member' AND u.status = 'approved' GROUP BY p.qualification_level ORDER BY 2 DESC"), 0, $label([]))];
+    $mapCol($rows("SELECT p.qualification_level, COUNT(*) FROM users u JOIN member_profiles p ON p.user_id = u.id WHERE " . APPROVED_MEMBERS . " GROUP BY p.qualification_level ORDER BY 2 DESC"), 0, $label([]))];
 $reports['graduation'] = ['Approved members by graduation year', ['Year', 'Members'],
-    $mapCol($rows("SELECT p.graduation_year, COUNT(*) FROM users u JOIN member_profiles p ON p.user_id = u.id WHERE u.role = 'member' AND u.status = 'approved' GROUP BY p.graduation_year ORDER BY p.graduation_year DESC LIMIT 15"), 0, $label([]))];
+    $mapCol($rows("SELECT p.graduation_year, COUNT(*) FROM users u JOIN member_profiles p ON p.user_id = u.id WHERE " . APPROVED_MEMBERS . " GROUP BY p.graduation_year ORDER BY p.graduation_year DESC LIMIT 15"), 0, $label([]))];
 $reports['pay_month'] = ["Verified payments by month ($from to $to)", ['Month', 'Payments', 'Total (UGX)'],
     $rows("SELECT DATE_FORMAT(verified_at, '%Y-%m'), COUNT(*), SUM(amount) FROM member_payments WHERE status = 'verified' AND verified_at BETWEEN ? AND ? GROUP BY 1 ORDER BY 1", [$from, $toEnd])];
 $reports['pay_purpose'] = ["Verified payments by purpose and method ($from to $to)", ['Purpose', 'Method', 'Payments', 'Total (UGX)'],
@@ -66,7 +66,7 @@ $reports['subscribers'] = ["Newsletter subscribers gained ($from to $to)", ['Mon
 $reports['messages'] = ["Enquiries by category ($from to $to)", ['Category', 'Messages', 'Still new'],
     $rows("SELECT category, COUNT(*), SUM(status='new') FROM messages WHERE created_at BETWEEN ? AND ? GROUP BY category ORDER BY 2 DESC", [$from, $toEnd])];
 $reports['faculty'] = ['Approved members by college and programme', ['College', 'Programme', 'Members'],
-    $rows("SELECT COALESCE(NULLIF(p.college,''),'Not stated'), COALESCE(NULLIF(p.programme,''),'Not stated'), COUNT(*) FROM users u JOIN member_profiles p ON p.user_id = u.id WHERE u.role = 'member' AND u.status = 'approved' GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 40")];
+    $rows("SELECT COALESCE(NULLIF(p.college,''),'Not stated'), COALESCE(NULLIF(p.programme,''),'Not stated'), COUNT(*) FROM users u JOIN member_profiles p ON p.user_id = u.id WHERE " . APPROVED_MEMBERS . " GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 40")];
 $reports['attendance'] = ["Event attendance ($from to $to)", ['Event', 'Date', 'Registered', 'Checked in', 'Attendance %'],
     $rows("SELECT e.title, DATE_FORMAT(e.starts_at, '%Y-%m-%d'), COUNT(r.id), SUM(r.checked_in_at IS NOT NULL), IFNULL(ROUND(100 * SUM(r.checked_in_at IS NOT NULL) / NULLIF(COUNT(r.id), 0)), 0) FROM events e LEFT JOIN event_registrations r ON r.event_id = e.id WHERE e.starts_at BETWEEN ? AND ? GROUP BY e.id ORDER BY e.starts_at", [$from, $toEnd])];
 $reports['careers'] = ['Opportunities and applications', ['Type', 'Opportunities', 'Applications'],
@@ -87,7 +87,7 @@ if (can('projects')) {
 }
 
 $reports['apps_month'] = ["New applications by month ($from to $to)", ['Month', 'Applications'],
-    $rows("SELECT DATE_FORMAT(created_at, '%Y-%m'), COUNT(*) FROM users WHERE role = 'member' AND created_at BETWEEN ? AND ? GROUP BY 1 ORDER BY 1", [$from, $toEnd])];
+    $rows("SELECT DATE_FORMAT(u.created_at, '%Y-%m'), COUNT(*) FROM users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE " . MEMBER_ACCOUNTS . " AND u.created_at BETWEEN ? AND ? GROUP BY 1 ORDER BY 1", [$from, $toEnd])];
 
 if (isset($_GET['export']) && isset($reports[$_GET['export']])) {
     [$title, $head, $data] = $reports[$_GET['export']];
@@ -105,7 +105,7 @@ $figure = function (string $sql, string $a, string $b) {
 };
 $sqls = [
     'income' => "SELECT COALESCE(SUM(amount),0) FROM member_payments WHERE status = 'verified' AND verified_at BETWEEN ? AND ?",
-    'apps' => "SELECT COUNT(*) FROM users WHERE role = 'member' AND created_at BETWEEN ? AND ?",
+    'apps' => 'SELECT COUNT(*) FROM users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE ' . MEMBER_ACCOUNTS . ' AND u.created_at BETWEEN ? AND ?',
     'regs' => 'SELECT COUNT(*) FROM event_registrations WHERE created_at BETWEEN ? AND ?',
     'subs' => 'SELECT COUNT(*) FROM subscribers WHERE created_at BETWEEN ? AND ?',
 ];
@@ -114,8 +114,8 @@ foreach ($sqls as $k => $sql) {
     $cur[$k] = $figure($sql, $from, $to);
     $prev[$k] = $canCompare ? $figure($sql, $prevFrom, $prevTo) : null;
 }
-$members = (int) q("SELECT COUNT(*) FROM users WHERE role = 'member' AND status = 'approved'")->fetchColumn();
-$pending = (int) q("SELECT COUNT(*) FROM users WHERE role = 'member' AND status = 'pending'")->fetchColumn();
+$members = (int) q('SELECT COUNT(*) FROM users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE ' . APPROVED_MEMBERS)->fetchColumn();
+$pending = (int) q('SELECT COUNT(*) FROM users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE ' . AWAITING_MEMBERSHIP)->fetchColumn();
 $kpis = [
     ['Members (approved)', $members, 'users', 'green', null, $pending ? $pending . ' awaiting approval' : 'Nobody waiting'],
     ['Verified income (UGX)', $cur['income'], 'credit-card', 'gold', $prev['income'], ''],
