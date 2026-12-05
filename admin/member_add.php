@@ -99,7 +99,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $created = ['id' => $uid, 'name' => $name, 'email' => $email, 'password' => $pass, 'generated' => $generate, 'mid' => $mid, 'emailed' => $emailed, 'sent' => !empty($_POST['send_email']), 'joined' => $joining];
     }
 }
-admin_header('Add a member', 'Create a member account on behalf of someone, with or without immediate approval');
+admin_header('Add a member', 'Create a member account on behalf of someone, with or without immediate approval. Admin roles are given on the Admins & staff tab.');
+account_tabs('members');
 ?>
 <p><a href="<?= url('admin/members.php') ?>">&larr; All members</a></p>
 <?php if ($created): ?>

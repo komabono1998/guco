@@ -9,6 +9,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['create'])) {
         $name = trim($_POST['full_name'] ?? '');
         $email = strtolower(trim($_POST['email'] ?? ''));
+        // An existing member is picked from a list instead of typing the email.
+        if (!empty($_POST['member_id'])) {
+            $email = (string) q("SELECT email FROM users WHERE id = ? AND role = 'member'", [(int) $_POST['member_id']])->fetchColumn();
+        }
         $role = $_POST['role'] ?? '';
         $have = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
         if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !isset($roleOptions[$role])) {
@@ -50,30 +54,53 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('User updated.');
         }
     }
-    redirect('admin/users.php');
+    redirect('admin/users.php' . (isset($_POST['create']) && ($_SESSION['flash'][1] ?? '') === 'error' ? '?add=1' : ''));
 }
 $rows = q("SELECT u.id, u.full_name, u.email, u.role, u.status, p.member_no, p.membership_id FROM users u
     LEFT JOIN member_profiles p ON p.user_id = u.id WHERE u.role <> 'member' ORDER BY u.full_name")->fetchAll();
 // "Member" is not a role to create here; on an existing row it takes the admin role away.
 $staffRoles = array_diff_key($roleOptions, ['member' => 0]);
 $seesMembers = can('members');
-admin_header('Users & roles');
-account_tabs('admins');
+// Adding an admin has its own screen, apart from adding a member (Members tab).
+if (isset($_GET['add'])):
+    $candidates = q("SELECT id, full_name, email FROM users WHERE role = 'member' AND status <> 'rejected' ORDER BY full_name")->fetchAll();
+    admin_header('Add an admin', 'Admin and staff roles are given here. To add a member without an admin role, use the Members tab.');
+    account_tabs('admins');
 ?>
-<h2>Add an admin or staff account</h2>
-<p class="meta">If the person is already a member, enter their email and choose the role: the same account becomes both, and they stay on the Members tab too. Name and password are not needed then.</p>
+<p><a href="<?= url('admin/users.php') ?>">&larr; All admins &amp; staff</a></p>
+<h2>Option 1: make an existing member an admin</h2>
+<p class="meta">They keep their membership and password, and appear on both tabs.</p>
+<?php if ($candidates): ?>
 <form method="post" class="stack">
   <?= csrf_field() ?><input type="hidden" name="create" value="1">
   <div class="cols">
-    <label>Full name <input name="full_name"></label>
+    <label>Member <select name="member_id" required><option value="">Choose a member</option><?php foreach ($candidates as $c): ?><option value="<?= (int) $c['id'] ?>"><?= e($c['full_name'] . ' (' . $c['email'] . ')') ?></option><?php endforeach; ?></select></label>
+    <label>Admin role <select name="role" required><option value="">Choose a role</option><?php foreach ($staffRoles as $k => $l): ?><option value="<?= $k ?>"><?= e($l) ?></option><?php endforeach; ?></select></label>
+  </div>
+  <button>Give admin role</button>
+</form>
+<?php else: ?><p class="meta">There are no member accounts without an admin role yet.</p><?php endif; ?>
+<h2>Option 2: new admin account, for someone with no account</h2>
+<form method="post" class="stack">
+  <?= csrf_field() ?><input type="hidden" name="create" value="1">
+  <div class="cols">
+    <label>Full name <input name="full_name" required></label>
     <label>Email <input type="email" name="email" required></label>
   </div>
   <div class="cols">
-    <label>Temporary password <input type="text" name="password" minlength="8"></label>
-    <label>Role <select name="role" required><option value="">Choose a role</option><?php foreach ($staffRoles as $k => $l): ?><option value="<?= $k ?>"><?= e($l) ?></option><?php endforeach; ?></select></label>
+    <label>Temporary password <span class="hint">(at least 8 characters)</span> <input type="text" name="password" required minlength="8"></label>
+    <label>Admin role <select name="role" required><option value="">Choose a role</option><?php foreach ($staffRoles as $k => $l): ?><option value="<?= $k ?>"><?= e($l) ?></option><?php endforeach; ?></select></label>
   </div>
-  <button>Create account</button>
+  <button>Create admin account</button>
 </form>
+<?php
+    admin_footer();
+    exit;
+endif;
+admin_header('Users & roles');
+account_tabs('admins');
+?>
+<p class="row-actions"><a class="btn" href="<?= url('admin/users.php?add=1') ?>">+ Add admin</a></p>
 <h2>Admins &amp; staff</h2>
 <?php if (!email_codes_ready()): ?><p class="flash error">Password reset buttons appear after <a href="database.php">Database updates</a> has run.</p>
 <?php else: ?><p class="meta">Reset password emails the person a 6-digit code so they can choose a new password. You never see it.</p><?php endif; ?>

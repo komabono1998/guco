@@ -134,7 +134,7 @@ const PERMS = [
     'messages' => ['super_admin', 'secretariat', 'general_secretary', 'publicity_secretary'],
     'subscribers' => ['super_admin', 'secretariat', 'newsletter_editor', 'publicity_secretary'],
     'settings' => ['super_admin', 'secretariat', 'system_admin'],
-    'users' => ['super_admin', 'system_admin'],
+    'users' => ['super_admin'],
     'audit' => ['super_admin', 'system_admin'],
 ];
 
