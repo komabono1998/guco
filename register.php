@@ -99,6 +99,8 @@ if ($open && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Select your employment status.';
     } elseif (trim($_POST['eligibility_details'] ?? '') === '') {
         $error = 'Explain how you qualify for the selected category.';
+    } elseif (($_FILES['photo']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+        $error = 'Upload your passport-style photo. It is needed for your membership card.';
     } elseif ($needProof && !$payLater && (!$hasProof || $amount <= 0 || trim($_POST['reference'] ?? '') === '' || trim($_POST['paid_on'] ?? '') === '')) {
         $error = 'Provide your payment details and upload proof of payment.';
     } elseif (empty($_POST['over18']) || empty($_POST['constitution']) || empty($_POST['consent'])) {
@@ -346,8 +348,8 @@ require __DIR__ . '/includes/header.php';
       <label>City / district <input name="location" value="<?= $f('location') ?>"></label>
       <label>Country of residence <input name="country" value="<?= $f('country') ?: 'Uganda' ?>"></label>
     </div>
-    <label>Passport-style photo <span class="hint">(for your membership card; JPG, PNG or WebP, up to 3MB)</span>
-      <input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
+    <label>Passport-style photo * <span class="hint">(for your membership card; JPG, PNG or WebP, up to 12MB)</span>
+      <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required></label>
   </fieldset>
 
   <fieldset id="fsStaff"><legend>Gulu University staff details</legend>
