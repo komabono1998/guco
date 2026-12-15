@@ -125,19 +125,19 @@ $bodyClass = 'site pg-' . preg_replace('/[^a-z0-9]+/', '-', strtolower(basename(
 <?php endif; ?>
 <a class="skip" href="#main">Skip to main content</a>
 <?php if (maintenance_on() && is_staff()): ?><div class="mt-staff-bar" role="status"><strong>Maintenance mode is ON.</strong> Visitors see the maintenance page; you can see the site because you are signed in as staff. <?php if (can('settings')): ?><a href="<?= url('admin/maintenance.php') ?>">Turn it off</a><?php endif; ?></div><?php endif; ?>
-<div class="topbar">
+<div class="topbar tb2">
   <div class="container tb">
     <div class="tb-l">
-      <span class="tb-clock" aria-label="Current date and time in Uganda"><?= icon('calendar', 14) ?><span id="tb-date"><?= e(date('l, j F Y')) ?></span><i class="sep"></i><?= icon('clock', 14) ?><span id="tb-time"><?= e(date('H:i:s')) ?></span> <small>EAT</small></span>
-      <?php if (setting('contact_email')): ?><a href="mailto:<?= e(setting('contact_email')) ?>"><?= icon('mail', 14) ?><?= e(setting('contact_email')) ?></a><?php endif; ?>
-      <?php if (setting('contact_phone')): ?><span><?= e(setting('contact_phone')) ?></span><?php endif; ?>
+      <span class="tb-clock" aria-label="Current date and time in Uganda"><span class="tb-live" aria-hidden="true"></span><?= icon('calendar', 15) ?><span id="tb-date"><?= e(date('l, j F Y')) ?></span><i class="sep"></i><?= icon('clock', 15) ?><span id="tb-time"><?= e(date('H:i:s')) ?></span><small>EAT</small></span>
+      <?php if (setting('contact_email')): ?><a class="tb-chip" href="mailto:<?= e(setting('contact_email')) ?>" title="Email <?= e(setting('contact_email')) ?>" aria-label="Email <?= e(setting('contact_email')) ?>"><?= icon('mail', 15) ?><span class="tb-txt"><?= e(setting('contact_email')) ?></span></a><?php endif; ?>
+      <?php if (setting('contact_phone')): ?><a class="tb-chip" href="tel:<?= e(preg_replace('/[^0-9+]/', '', setting('contact_phone'))) ?>" title="Call <?= e(setting('contact_phone')) ?>" aria-label="Call <?= e(setting('contact_phone')) ?>"><?= icon('phone', 15) ?><span class="tb-txt"><?= e(setting('contact_phone')) ?></span></a><?php endif; ?>
     </div>
-    <div class="tb-r">
-      <a href="<?= url('verify.php') ?>"><?= icon('shield', 14) ?>Verify a card</a>
-      <a href="<?= url('resources.php') ?>">Reports &amp; documents</a>
-      <a href="<?= url('contact.php') ?>">Contact</a>
-      <?php foreach (['social_facebook' => 'Facebook', 'social_x' => 'X', 'social_linkedin' => 'LinkedIn', 'social_youtube' => 'YouTube'] as $sk => $sl): if (setting($sk)): ?><a href="<?= e(setting($sk)) ?>" target="_blank" rel="noopener"><?= $sl ?></a><?php endif; endforeach; ?>
-    </div>
+    <nav class="tb-r" aria-label="Quick links">
+      <a class="tb-link tb-docs" href="<?= url('resources.php') ?>">Reports &amp; documents</a>
+      <a class="tb-link" href="<?= url('contact.php') ?>">Contact</a>
+      <?php foreach (['social_facebook' => 'Facebook', 'social_x' => 'X', 'social_linkedin' => 'LinkedIn', 'social_youtube' => 'YouTube'] as $sk => $sl): if (setting($sk)): ?><a class="tb-link" href="<?= e(setting($sk)) ?>" target="_blank" rel="noopener"><?= $sl ?></a><?php endif; endforeach; ?>
+      <a class="tb-cta" href="<?= url('verify.php') ?>"><?= icon('shield', 15) ?>Verify a card</a>
+    </nav>
   </div>
 </div>
 <?php $slogan = setting('site_tagline', 'Community Transformation Actualized'); ?>
